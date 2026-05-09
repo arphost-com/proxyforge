@@ -1,0 +1,50 @@
+{# proxyforge — danted.conf template
+   Rendered by app.services.dante.render_config() from the database.
+   Anything you change here will be overwritten on the next reload. #}
+logoutput: stderr
+errorlog:  stderr
+
+internal: {{ internal }} port = 1080
+external: {{ external }}
+
+socksmethod: pam
+clientmethod: none
+
+user.privileged:    root
+user.notprivileged: dante
+
+{% if not enabled_users %}
+# No enabled SOCKS users — fail closed.
+client pass {
+    from: 0.0.0.0/0 to: 0.0.0.0/0
+    log: error
+}
+
+socks block {
+    from: 0.0.0.0/0 to: 0.0.0.0/0
+    log: error
+}
+{% else %}
+# Connect-time client rule: who may even reach the SOCKS handshake.
+# Per-user IP allowlists are enforced again at the SOCKS layer below.
+client pass {
+    from: 0.0.0.0/0 to: 0.0.0.0/0
+    log: error connect disconnect
+}
+
+{% for u in enabled_users %}
+# {{ u.tenant_slug }} / {{ u.username }}
+socks pass {
+    from: {{ u.from_cidrs }} to: 0.0.0.0/0
+    user: {{ u.pwdfile_username }}
+    command: connect
+    log: error connect disconnect iooperation
+}
+{% endfor %}
+
+# Anything not matched above is denied.
+socks block {
+    from: 0.0.0.0/0 to: 0.0.0.0/0
+    log: error
+}
+{% endif %}

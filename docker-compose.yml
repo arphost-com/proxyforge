@@ -1,0 +1,87 @@
+services:
+  backend:
+    image: ${PROXYFORGE_BACKEND_IMAGE:-proxyforge-backend:dev}
+    container_name: ${PROXYFORGE_BACKEND_NAME:-proxyforge-backend}
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment:
+      PROXYFORGE_JWT_SECRET: ${PROXYFORGE_JWT_SECRET}
+      PROXYFORGE_BOOTSTRAP_ADMIN_EMAIL: ${PROXYFORGE_BOOTSTRAP_ADMIN_EMAIL}
+      PROXYFORGE_BOOTSTRAP_ADMIN_PASSWORD: ${PROXYFORGE_BOOTSTRAP_ADMIN_PASSWORD}
+      PROXYFORGE_CORS_ORIGINS: ${PROXYFORGE_CORS_ORIGINS:-}
+      PROXYFORGE_COOKIE_SECURE: ${PROXYFORGE_COOKIE_SECURE:-false}
+      PROXYFORGE_DANTE_INTERNAL: ${PROXYFORGE_DANTE_INTERNAL:-0.0.0.0}
+      PROXYFORGE_DANTE_EXTERNAL: ${PROXYFORGE_DANTE_EXTERNAL:-eth0}
+      PROXYFORGE_DANTE_LOG_LEVEL: ${PROXYFORGE_DANTE_LOG_LEVEL:-info}
+      PROXYFORGE_DANTE_PIDFILE: /etc/dante/danted.pid
+      PROXYFORGE_DATA_DIR: /data
+      PROXYFORGE_DANTE_DIR: /etc/dante
+    volumes:
+      - ${DATA_FOLDER:-./data}:/data
+      - dante-config:/etc/dante
+    healthcheck:
+      test:
+        ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=3).status==200 else 1)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    networks:
+      - proxyforge
+    # Backend signals dante via the shared volume's pidfile. The two
+    # containers share a PID namespace so `kill -HUP` reaches dante.
+    pid: "service:dante"
+    depends_on:
+      dante:
+        condition: service_started
+
+  dante:
+    image: ${PROXYFORGE_DANTE_IMAGE:-proxyforge-dante:dev}
+    container_name: ${PROXYFORGE_DANTE_NAME:-proxyforge-dante}
+    build:
+      context: ./dante
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    ports:
+      - "${PROXYFORGE_SOCKS_PORT:-1080}:1080"
+    volumes:
+      - dante-config:/etc/dante
+    networks:
+      - proxyforge
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/healthcheck.sh"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+  frontend:
+    image: ${PROXYFORGE_FRONTEND_IMAGE:-proxyforge-frontend:dev}
+    container_name: ${PROXYFORGE_FRONTEND_NAME:-proxyforge-frontend}
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    ports:
+      - "${PROXYFORGE_HTTP_PORT:-8088}:8080"
+    networks:
+      - proxyforge
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test:
+        ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://127.0.0.1:8080/healthz"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+volumes:
+  dante-config:
+
+networks:
+  proxyforge:
+    driver: bridge

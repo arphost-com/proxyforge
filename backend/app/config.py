@@ -1,0 +1,37 @@
+from pathlib import Path
+
+from pydantic import Field
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_prefix="PROXYFORGE_", extra="ignore")
+
+    jwt_secret: str = Field(min_length=16)
+    bootstrap_admin_email: str = "admin@example.com"
+    bootstrap_admin_password: str = Field(min_length=8)
+
+    cors_origins: str = ""
+
+    # Set true once a TLS-terminating reverse proxy is in front. Default off
+    # so a plain `./start.sh up` on localhost:8088 still works for dev.
+    cookie_secure: bool = False
+
+    data_dir: Path = Path("/data")
+    dante_dir: Path = Path("/etc/dante")
+    dante_pidfile: Path = Path("/etc/dante/danted.pid")
+
+    dante_internal: str = "0.0.0.0"
+    dante_external: str = "eth0"
+    dante_log_level: str = "info"
+
+    @property
+    def db_url(self) -> str:
+        return f"sqlite:///{self.data_dir}/proxyforge.sqlite3"
+
+    @property
+    def cors_origin_list(self) -> list[str]:
+        return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
+
+
+settings = Settings()  # type: ignore[call-arg]

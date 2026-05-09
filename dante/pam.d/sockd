@@ -1,0 +1,12 @@
+# proxyforge — PAM stack for the Dante SOCKS server.
+#
+# Authentication delegates to pam_pwdfile, which reads an htpasswd-style
+# (bcrypt) file managed by the proxyforge backend. The pwdfile is rendered
+# from the database whenever a SOCKS user is created, modified, or deleted,
+# then `kill -HUP` is sent to danted.
+#
+# Only `auth` is configured. We never want PAM session/account hooks for
+# SOCKS users because they aren't real Linux users.
+
+auth     required pam_pwdfile.so pwdfile=/etc/dante/pwdfile
+account  required pam_permit.so

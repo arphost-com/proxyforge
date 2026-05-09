@@ -1,0 +1,81 @@
+# proxyforge CI/CD
+# Mirrors arpvpnpro: unit_tests → package_dist → docker_publish.
+# All base images go through the GitLab dependency proxy to dodge Docker Hub
+# rate limits — see arphost-com/CLAUDE.md for the rationale.
+
+stages:
+  - test
+  - build
+  - publish
+
+variables:
+  PYTHON_IMAGE: "${CI_DEPENDENCY_PROXY_GROUP_IMAGE_PREFIX}/python:3.13-slim"
+  NODE_IMAGE:   "${CI_DEPENDENCY_PROXY_GROUP_IMAGE_PREFIX}/node:22-slim"
+  DOCKER_IMAGE: "${CI_DEPENDENCY_PROXY_GROUP_IMAGE_PREFIX}/docker:27-cli"
+  DIND_IMAGE:   "${CI_DEPENDENCY_PROXY_GROUP_IMAGE_PREFIX}/docker:27-dind"
+
+backend_tests:
+  stage: test
+  image: $PYTHON_IMAGE
+  before_script:
+    - cd backend
+    - pip install --no-cache-dir -r requirements.txt -r requirements-dev.txt
+  script:
+    - pytest -q
+  rules:
+    - changes:
+        - backend/**/*
+
+frontend_tests:
+  stage: test
+  image: $NODE_IMAGE
+  before_script:
+    - cd frontend
+    - npm ci
+  script:
+    - npm run lint --if-present
+    - npm test --if-present
+  rules:
+    - changes:
+        - frontend/**/*
+
+.docker_publish_template: &docker_publish
+  stage: publish
+  image: $DOCKER_IMAGE
+  services:
+    - name: $DIND_IMAGE
+      command:
+        - "--insecure-registry=10.10.10.96:8929"
+        - "--insecure-registry=10.10.10.96:5050"
+  variables:
+    DOCKER_TLS_CERTDIR: ""
+    DOCKER_HOST: tcp://docker:2375
+  before_script:
+    - echo "$CI_REGISTRY_PASSWORD" | docker login -u "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
+
+publish_backend:
+  <<: *docker_publish
+  script:
+    - docker build -t "$CI_REGISTRY_IMAGE/backend:$CI_COMMIT_SHORT_SHA" -t "$CI_REGISTRY_IMAGE/backend:latest" backend
+    - docker push "$CI_REGISTRY_IMAGE/backend:$CI_COMMIT_SHORT_SHA"
+    - docker push "$CI_REGISTRY_IMAGE/backend:latest"
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+
+publish_frontend:
+  <<: *docker_publish
+  script:
+    - docker build -t "$CI_REGISTRY_IMAGE/frontend:$CI_COMMIT_SHORT_SHA" -t "$CI_REGISTRY_IMAGE/frontend:latest" frontend
+    - docker push "$CI_REGISTRY_IMAGE/frontend:$CI_COMMIT_SHORT_SHA"
+    - docker push "$CI_REGISTRY_IMAGE/frontend:latest"
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+
+publish_dante:
+  <<: *docker_publish
+  script:
+    - docker build -t "$CI_REGISTRY_IMAGE/dante:$CI_COMMIT_SHORT_SHA" -t "$CI_REGISTRY_IMAGE/dante:latest" dante
+    - docker push "$CI_REGISTRY_IMAGE/dante:$CI_COMMIT_SHORT_SHA"
+    - docker push "$CI_REGISTRY_IMAGE/dante:latest"
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH

@@ -1,0 +1,49 @@
+// All requests are same-origin so the session cookie tags along automatically.
+// In dev, vite proxies /api → backend (see vite.config.js).
+
+async function request(method, path, body) {
+  const init = {
+    method,
+    credentials: "same-origin",
+    headers: {},
+  };
+  if (body !== undefined) {
+    init.headers["Content-Type"] = "application/json";
+    init.body = JSON.stringify(body);
+  }
+  const res = await fetch(path, init);
+  if (res.status === 204) return null;
+  const text = await res.text();
+  const data = text ? JSON.parse(text) : null;
+  if (!res.ok) {
+    const err = new Error(data?.detail || res.statusText);
+    err.status = res.status;
+    err.detail = data?.detail;
+    throw err;
+  }
+  return data;
+}
+
+export const api = {
+  // auth
+  login: (email, password) => request("POST", "/api/auth/login", { email, password }),
+  logout: () => request("POST", "/api/auth/logout"),
+  me: () => request("GET", "/api/auth/me"),
+
+  // tenants
+  listTenants: () => request("GET", "/api/tenants"),
+  createTenant: (slug, name) => request("POST", "/api/tenants", { slug, name }),
+  deleteTenant: (id) => request("DELETE", `/api/tenants/${id}`),
+
+  // socks users
+  listUsers: (tenantId) => request("GET", `/api/tenants/${tenantId}/socks-users`),
+  createUser: (tenantId, payload) =>
+    request("POST", `/api/tenants/${tenantId}/socks-users`, payload),
+  updateUser: (tenantId, userId, patch) =>
+    request("PATCH", `/api/tenants/${tenantId}/socks-users/${userId}`, patch),
+  deleteUser: (tenantId, userId) =>
+    request("DELETE", `/api/tenants/${tenantId}/socks-users/${userId}`),
+
+  // system
+  reloadDante: () => request("POST", "/api/system/reload-dante"),
+};
