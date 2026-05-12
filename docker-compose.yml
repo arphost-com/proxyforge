@@ -1,4 +1,17 @@
 services:
+  # One-shot init: the bind-mounted DATA_FOLDER inherits the host user's UID
+  # (often 1000), but the backend container runs as UID 1001. Without this,
+  # SQLite fails with "unable to open database file" on first boot. We chown
+  # the mount once and exit.
+  init-data:
+    image: busybox:1
+    container_name: ${PROXYFORGE_INIT_NAME:-proxyforge-init-data}
+    command: sh -c "mkdir -p /data && chown 1001:1001 /data && chmod 0755 /data"
+    user: "0:0"
+    volumes:
+      - ${DATA_FOLDER:-./data}:/data
+    restart: "no"
+
   backend:
     image: ${PROXYFORGE_BACKEND_IMAGE:-proxyforge-backend:dev}
     container_name: ${PROXYFORGE_BACKEND_NAME:-proxyforge-backend}
@@ -36,6 +49,8 @@ services:
     depends_on:
       dante:
         condition: service_started
+      init-data:
+        condition: service_completed_successfully
 
   dante:
     image: ${PROXYFORGE_DANTE_IMAGE:-proxyforge-dante:dev}

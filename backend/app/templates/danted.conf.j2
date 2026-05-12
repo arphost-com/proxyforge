@@ -7,10 +7,12 @@ errorlog:  stderr
 internal: {{ internal }} port = 1080
 external: {{ external }}
 
-socksmethod: pam
+socksmethod: pam.username
 clientmethod: none
 
-user.privileged:    root
+# danted runs as the dante user from PID 1 (see dante/entrypoint.sh), so
+# there is no privilege step to do. Both roles point at the same uid.
+user.privileged:    dante
 user.notprivileged: dante
 
 {% if not enabled_users %}
