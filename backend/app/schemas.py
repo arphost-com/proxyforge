@@ -157,3 +157,28 @@ class TenantUsageOut(BaseModel):
     bytes_total: int
     conn_count: int
     users: list[UserUsageOut]
+
+
+# --- Client portal ----------------------------------------------------------
+
+
+class ClientLoginIn(BaseModel):
+    username: str = Field(min_length=1, max_length=64)
+    password: str = Field(min_length=1, max_length=256)
+
+
+class ClientMeOut(BaseModel):
+    id: int
+    username: str
+    tenant_slug: str
+    tenant_name: str
+    ip_allowlist: str
+    bytes_total: int
+    conn_count: int
+    last_seen: datetime | None
+    last_src_ip: str | None
+
+
+class ClientRotateIn(BaseModel):
+    current_password: str = Field(min_length=1, max_length=256)
+    new_password: str = Field(min_length=8, max_length=256)

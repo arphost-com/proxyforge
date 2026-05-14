@@ -53,6 +53,13 @@ export const api = {
   deleteUser: (tenantId, userId) =>
     request("DELETE", `/api/tenants/${tenantId}/socks-users/${userId}`),
 
+  // client portal
+  clientLogin:  (username, password) => request("POST", "/api/client/login", { username, password }),
+  clientLogout: () => request("POST", "/api/client/logout"),
+  clientMe:     () => request("GET",  "/api/client/me"),
+  clientRotate: (current_password, new_password) =>
+    request("POST", "/api/client/rotate-password", { current_password, new_password }),
+
   // stats
   tenantUsage: (tenantId) => request("GET", `/api/tenants/${tenantId}/usage`),
 

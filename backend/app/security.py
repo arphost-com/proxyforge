@@ -44,6 +44,11 @@ def hash_socks_password(plaintext: str) -> str:
     return _pwd_context.hash(plaintext)
 
 
+def verify_socks_password(plaintext: str, hashed: str) -> bool:
+    """Verify a proxy user's password against the stored bcrypt hash."""
+    return _pwd_context.verify(plaintext, hashed)
+
+
 def issue_admin_token(*, sub: str, tenant_id: int | None, is_platform: bool) -> str:
     now = datetime.now(timezone.utc)
     payload: dict[str, Any] = {
@@ -54,6 +59,30 @@ def issue_admin_token(*, sub: str, tenant_id: int | None, is_platform: bool) -> 
         "exp": int((now + ADMIN_TOKEN_TTL).timestamp()),
     }
     return jwt.encode(payload, settings.jwt_secret, algorithm=JWT_ALG)
+
+
+def issue_client_token(*, sub: str, tenant_id: int) -> str:
+    """Session token for a SocksUser signed into the client portal.
+    Carries `cl: True` so the admin guard rejects it outright."""
+    now = datetime.now(timezone.utc)
+    payload: dict[str, Any] = {
+        "sub": sub,
+        "tid": tenant_id,
+        "cl": True,
+        "iat": int(now.timestamp()),
+        "exp": int((now + ADMIN_TOKEN_TTL).timestamp()),
+    }
+    return jwt.encode(payload, settings.jwt_secret, algorithm=JWT_ALG)
+
+
+def decode_client_token(token: str) -> dict[str, Any]:
+    try:
+        payload = jwt.decode(token, settings.jwt_secret, algorithms=[JWT_ALG])
+    except JWTError as exc:
+        raise ValueError("invalid token") from exc
+    if not payload.get("cl"):
+        raise ValueError("not a client token")
+    return payload
 
 
 def decode_admin_token(token: str) -> dict[str, Any]:

@@ -6,6 +6,7 @@ import Tenants from "./pages/Tenants.jsx";
 import TenantDetail from "./pages/TenantDetail.jsx";
 import Admins from "./pages/Admins.jsx";
 import Security from "./pages/Security.jsx";
+import ClientPortal from "./pages/ClientPortal.jsx";
 
 function Brand() {
   return (
@@ -20,7 +21,13 @@ export default function App() {
   const [me, setMe] = useState(undefined); // undefined = loading; null = anon
   const navigate = useNavigate();
 
+  // The /client/* surface is entirely independent of admin auth. Don't
+  // probe /api/auth/me when a visitor is heading there — saves a 401
+  // round-trip and avoids racing the ClientPortal's own auth probe.
+  const isClient = typeof window !== "undefined" && window.location.pathname.startsWith("/client");
+
   useEffect(() => {
+    if (isClient) { setMe(null); return; }
     api
       .me()
       .then(setMe)
@@ -28,7 +35,15 @@ export default function App() {
         if (err.status === 401) setMe(null);
         else throw err;
       });
-  }, []);
+  }, [isClient]);
+
+  if (isClient) {
+    return (
+      <Routes>
+        <Route path="/client/*" element={<ClientPortal />} />
+      </Routes>
+    );
+  }
 
   if (me === undefined) {
     return (

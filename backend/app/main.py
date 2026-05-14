@@ -4,7 +4,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import Session
 
-from .api import admins, auth, pac, socks_users, stats, system, tenants
+from .api import admins, auth, client, pac, socks_users, stats, system, tenants
 from .config import settings
 from .db import Base, SessionLocal, engine
 from . import migrate
@@ -72,6 +72,7 @@ def create_app() -> FastAPI:
     app.include_router(stats.router)
     app.include_router(system.router)
     app.include_router(pac.router)
+    app.include_router(client.router)
 
     # Kick off the squid log tailer as a daemon thread. The lifespan
     # of FastAPI is the process lifespan, so we don't need to add a
