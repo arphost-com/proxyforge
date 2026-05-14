@@ -126,19 +126,20 @@ def me(
 def totp_qr(
     admin: Annotated[AdminUser, Depends(current_admin)],
 ) -> Response:
-    """Return a PNG QR code of the pending TOTP otpauth URI. The secret
-    must already exist (call /2fa/begin first) but enrolment doesn't
-    have to be confirmed yet."""
+    """Return an SVG QR code of the pending TOTP otpauth URI. SVG so we
+    don't need Pillow and the image stays crisp at any size. Secret must
+    already exist (call /2fa/begin first)."""
     import io
     import qrcode  # local import — keeps module import-time cheap
+    from qrcode.image.svg import SvgPathImage
 
     if admin.totp_secret is None:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "no pending TOTP enrolment")
     uri = totp_uri(secret=admin.totp_secret, account_email=admin.email)
-    img = qrcode.make(uri)
+    img = qrcode.make(uri, image_factory=SvgPathImage, box_size=10, border=2)
     buf = io.BytesIO()
-    img.save(buf, format="PNG")
-    return Response(content=buf.getvalue(), media_type="image/png",
+    img.save(buf)
+    return Response(content=buf.getvalue(), media_type="image/svg+xml",
                     headers={"Cache-Control": "no-store"})
 
 
