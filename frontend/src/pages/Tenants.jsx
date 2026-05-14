@@ -35,7 +35,7 @@ export default function Tenants({ me }) {
   }
 
   async function destroy(t) {
-    if (!confirm(`Delete tenant "${t.slug}" and all its SOCKS users?`)) return;
+    if (!confirm(`Delete tenant "${t.slug}" and all its proxy users?`)) return;
     await api.deleteTenant(t.id);
     await refresh();
   }

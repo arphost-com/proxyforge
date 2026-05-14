@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 from .. import schemas
 from ..deps import current_admin, db, require_platform_admin
 from ..models import AdminUser, Tenant
-from ..services import dante
+from ..services import proxies
 
 router = APIRouter(prefix="/api/tenants", tags=["tenants"])
 
@@ -39,7 +39,7 @@ def create_tenant(
         raise HTTPException(status.HTTP_409_CONFLICT, "tenant slug already exists") from exc
     session.refresh(tenant)
     # No SOCKS users yet; render anyway so the config drops any stale state.
-    dante.apply(session)
+    proxies.apply_all(session)
     return tenant
 
 
@@ -54,4 +54,4 @@ def delete_tenant(
         raise HTTPException(status.HTTP_404_NOT_FOUND, "tenant not found")
     session.delete(tenant)
     session.commit()
-    dante.apply(session)
+    proxies.apply_all(session)

@@ -1,0 +1,60 @@
+{# proxyforge — squid.conf template
+   Rendered by app.services.squid.render_config() from the database.
+   Anything you change here is overwritten on the next reload. #}
+http_port {{ http_port }}
+visible_hostname proxyforge
+
+# We run squid directly as the proxy user (see squid/entrypoint.sh). Squid
+# checks log/pid path writability against cache_effective_user even when no
+# setuid is needed, so we restate it here.
+cache_effective_user proxy
+cache_effective_group proxy
+
+# Basic auth, using the same htpasswd-style pwdfile we render for dante's
+# pam_pwdfile. basic_ncsa_auth understands bcrypt entries ($2b$...).
+auth_param basic program /usr/lib/squid/basic_ncsa_auth /etc/dante/pwdfile
+auth_param basic realm proxyforge
+auth_param basic credentialsttl 5 minutes
+auth_param basic casesensitive on
+
+acl authenticated proxy_auth REQUIRED
+acl SSL_ports port 443
+acl Safe_ports port 80 21 443 70 210 1025-65535 280 488 591 777
+acl CONNECT method CONNECT
+
+http_access deny !Safe_ports
+http_access deny CONNECT !SSL_ports
+
+# Force a 407 challenge for unauthenticated / wrong-password clients so
+# browsers re-prompt instead of treating it as a hard 403 denial.
+http_access deny !authenticated
+
+{% if enabled_users %}
+{% for u in enabled_users %}
+acl user_{{ loop.index }} proxy_auth {{ u.pwdfile_username }}
+{%- if u.cidrs %}
+acl src_{{ loop.index }} src {{ u.cidrs | join(' ') }}
+http_access allow user_{{ loop.index }} src_{{ loop.index }}
+{%- else %}
+http_access allow user_{{ loop.index }}
+{%- endif %}
+{% endfor %}
+{% endif %}
+
+# Fall-through: anyone authenticated who didn't match a per-user rule above
+# is denied. This makes IP allowlists actually enforceable.
+http_access deny all
+
+# No caching — we are an auth proxy, not a cache.
+cache deny all
+cache_mem 0 MB
+
+# /var/log/squid/{access,cache}.log are symlinks → /dev/stdout|stderr in our
+# image, so this still streams to `docker compose logs`.
+access_log /var/log/squid/access.log
+cache_log /var/log/squid/cache.log
+pid_filename {{ pidfile }}
+
+# Drop client identity from upstream requests.
+forwarded_for delete
+via off

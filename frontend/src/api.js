@@ -45,5 +45,5 @@ export const api = {
     request("DELETE", `/api/tenants/${tenantId}/socks-users/${userId}`),
 
   // system
-  reloadDante: () => request("POST", "/api/system/reload-dante"),
+  reloadProxies: () => request("POST", "/api/system/reload-proxies"),
 };

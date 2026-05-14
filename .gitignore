@@ -41,3 +41,41 @@ logs/
 
 # Docker
 docker-compose.override.yml
+
+# Standard local excludes
+Thumbs.db
+*~
+*.tmp
+*.log
+.env.*
+!.env.example
+!.env.sample
+.local/
+*.bak
+*.orig
+*.rej
+*.pid
+*.seed
+*.stackdump
+tmp/
+temp/
+.cache/
+
+# Node / frontend
+pnpm-debug.log*
+coverage/
+.next/
+.nuxt/
+.svelte-kit/
+.parcel-cache/
+.eslintcache
+
+# Python
+*.pyo
+*.pyd
+.tox/
+.nox/
+.coverage
+coverage.xml
+htmlcov/
+ENV/

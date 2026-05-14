@@ -25,6 +25,17 @@ class Settings(BaseSettings):
     dante_external: str = "eth0"
     dante_log_level: str = "info"
 
+    # squid (HTTP CONNECT proxy) shares the same /etc/dante volume for
+    # config + pwdfile; only its pidfile lives separately.
+    squid_pidfile: Path = Path("/etc/dante/squid.pid")
+    squid_http_port: int = 3128
+
+    # Public URL the backend advertises in generated PAC files. If empty,
+    # the PAC handler infers it from the inbound request host header. Set
+    # this once you have a stable LAN address or DNS name pointed at the
+    # frontend container.
+    public_proxy_host: str = ""
+
     @property
     def db_url(self) -> str:
         return f"sqlite:///{self.data_dir}/proxyforge.sqlite3"

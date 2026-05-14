@@ -8,7 +8,7 @@ from .. import schemas
 from ..deps import current_admin, db
 from ..models import AdminUser, SocksUser, Tenant
 from ..security import hash_socks_password
-from ..services import dante
+from ..services import proxies
 
 router = APIRouter(prefix="/api/tenants/{tenant_id}/socks-users", tags=["socks-users"])
 
@@ -61,7 +61,7 @@ def create_socks_user(
         session.rollback()
         raise HTTPException(status.HTTP_409_CONFLICT, "username already exists for this tenant") from exc
     session.refresh(user)
-    dante.apply(session)
+    proxies.apply_all(session)
     return user
 
 
@@ -87,7 +87,7 @@ def update_socks_user(
 
     session.commit()
     session.refresh(user)
-    dante.apply(session)
+    proxies.apply_all(session)
     return user
 
 
@@ -104,4 +104,4 @@ def delete_socks_user(
         raise HTTPException(status.HTTP_404_NOT_FOUND, "user not found")
     session.delete(user)
     session.commit()
-    dante.apply(session)
+    proxies.apply_all(session)

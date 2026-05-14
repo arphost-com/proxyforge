@@ -56,11 +56,43 @@ export default function TenantDetail() {
     }
   }
 
+  // Build connection info from the current page URL — the same host the user
+  // is hitting the UI on is the host their PAC + proxies are reachable on.
+  const host = typeof window !== "undefined" ? window.location.hostname : "";
+  const pacUrl =
+    typeof window !== "undefined"
+      ? `${window.location.protocol}//${window.location.host}/pac/proxy.pac`
+      : "";
+
   return (
     <div className="container stack">
       <div className="row between">
-        <h2 style={{ margin: 0 }}>SOCKS users</h2>
+        <h2 style={{ margin: 0 }}>Proxy users</h2>
         <Link to="/">← back to tenants</Link>
+      </div>
+
+      <div className="card stack">
+        <h3 style={{ margin: 0 }}>Client connection info</h3>
+        <div className="muted">
+          Same credentials work on both proxies. Username in the pwdfile is
+          <code> {`<tenant_slug>__<username>`}</code>.
+        </div>
+        <table>
+          <tbody>
+            <tr>
+              <td>HTTP CONNECT (browsers, macOS, curl)</td>
+              <td><code>{host}:3128</code></td>
+            </tr>
+            <tr>
+              <td>SOCKS5</td>
+              <td><code>{host}:1080</code></td>
+            </tr>
+            <tr>
+              <td>PAC URL</td>
+              <td><code>{pacUrl}</code></td>
+            </tr>
+          </tbody>
+        </table>
       </div>
 
       <div className="card stack">
@@ -113,7 +145,7 @@ export default function TenantDetail() {
               </tr>
             ))}
             {users.length === 0 && (
-              <tr><td colSpan={4} className="muted">No SOCKS users yet.</td></tr>
+              <tr><td colSpan={4} className="muted">No proxy users yet.</td></tr>
             )}
           </tbody>
         </table>

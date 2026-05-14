@@ -4,12 +4,12 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import Session
 
-from .api import auth, socks_users, system, tenants
+from .api import auth, pac, socks_users, system, tenants
 from .config import settings
 from .db import Base, SessionLocal, engine
 from .models import AdminUser
 from .security import hash_admin_password
-from .services import dante
+from .services import proxies
 
 log = logging.getLogger(__name__)
 
@@ -44,9 +44,9 @@ def create_app() -> FastAPI:
         # Render the current state on every backend boot so a fresh container
         # picks up DB-stored users without needing an admin action first.
         try:
-            dante.apply(session)
-        except Exception:  # noqa: BLE001 — never fail boot on dante reload
-            log.exception("initial dante render failed; continuing anyway")
+            proxies.apply_all(session)
+        except Exception:  # noqa: BLE001 — never fail boot on a reload error
+            log.exception("initial proxy render failed; continuing anyway")
 
     app = FastAPI(title="proxyforge", version="0.1.0")
 
@@ -67,6 +67,7 @@ def create_app() -> FastAPI:
     app.include_router(tenants.router)
     app.include_router(socks_users.router)
     app.include_router(system.router)
+    app.include_router(pac.router)
 
     return app
 

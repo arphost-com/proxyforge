@@ -31,6 +31,9 @@ services:
       PROXYFORGE_DANTE_PIDFILE: /etc/dante/danted.pid
       PROXYFORGE_DATA_DIR: /data
       PROXYFORGE_DANTE_DIR: /etc/dante
+      PROXYFORGE_SQUID_PIDFILE: /etc/dante/squid.pid
+      PROXYFORGE_SQUID_HTTP_PORT: ${PROXYFORGE_SQUID_HTTP_PORT:-3128}
+      PROXYFORGE_PUBLIC_PROXY_HOST: ${PROXYFORGE_PUBLIC_PROXY_HOST:-}
     volumes:
       - ${DATA_FOLDER:-./data}:/data
       - dante-config:/etc/dante
@@ -49,6 +52,8 @@ services:
     depends_on:
       dante:
         condition: service_started
+      squid:
+        condition: service_started
       init-data:
         condition: service_completed_successfully
 
@@ -65,6 +70,32 @@ services:
       - dante-config:/etc/dante
     networks:
       - proxyforge
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/healthcheck.sh"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+  squid:
+    image: ${PROXYFORGE_SQUID_IMAGE:-proxyforge-squid:dev}
+    container_name: ${PROXYFORGE_SQUID_NAME:-proxyforge-squid}
+    build:
+      context: ./squid
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    ports:
+      - "${PROXYFORGE_SQUID_HTTP_PORT:-3128}:3128"
+    volumes:
+      - dante-config:/etc/dante
+    networks:
+      - proxyforge
+    # Join dante's PID namespace so the backend (also joined) can SIGHUP us
+    # for hot reloads — same pattern as the dante container.
+    pid: "service:dante"
+    depends_on:
+      dante:
+        condition: service_started
     healthcheck:
       test: ["CMD", "/usr/local/bin/healthcheck.sh"]
       interval: 30s
