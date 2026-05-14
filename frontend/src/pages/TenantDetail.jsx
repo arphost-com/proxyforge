@@ -127,8 +127,7 @@ export default function TenantDetail({ me }) {
           <CopyChip label="PAC URL" value={conn.pac} />
         </div>
         <div className="muted" style={{ fontSize: "0.86rem" }}>
-          Username on the wire is <code>{tenant ? tenant.slug : "<tenant>"}__&lt;username&gt;</code>{" "}
-          — tenants stay isolated by namespacing the pwdfile.
+          Clients log in with their bare username and password.
           Point a browser at the <code>PAC URL</code> and you're done.
         </div>
       </div>

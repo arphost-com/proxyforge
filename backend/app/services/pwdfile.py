@@ -15,10 +15,10 @@ def render_pwdfile_lines(session: Session) -> list[str]:
         session.query(SocksUser, Tenant)
         .join(Tenant, SocksUser.tenant_id == Tenant.id)
         .filter(SocksUser.enabled.is_(True), Tenant.enabled.is_(True))
-        .order_by(Tenant.slug.asc(), SocksUser.username.asc())
+        .order_by(SocksUser.username.asc())
         .all()
     )
-    return [f"{tenant.slug}__{user.username}:{user.password_hash}" for user, tenant in rows]
+    return [f"{user.username}:{user.password_hash}" for user, _ in rows]
 
 
 def write_pwdfile(path: Path, lines: list[str]) -> None:

@@ -1,6 +1,6 @@
 from datetime import datetime, timezone
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, UniqueConstraint
+from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .db import Base
@@ -74,11 +74,12 @@ class SocksUser(Base):
     """A SOCKS-proxy credential. NOT a Linux user."""
 
     __tablename__ = "socks_users"
-    __table_args__ = (UniqueConstraint("tenant_id", "username", name="uq_socks_users_tenant_username"),)
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     tenant_id: Mapped[int] = mapped_column(ForeignKey("tenants.id", ondelete="CASCADE"), nullable=False)
-    username: Mapped[str] = mapped_column(String(64), nullable=False)
+    # Globally unique. Clients log into the proxy with this bare value —
+    # no tenant prefix, no namespace separator.
+    username: Mapped[str] = mapped_column(String(64), unique=True, nullable=False)
     # bcrypt hash, htpasswd-compatible — written verbatim into the pwdfile.
     password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
     enabled: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
@@ -87,9 +88,3 @@ class SocksUser(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
 
     tenant: Mapped[Tenant] = relationship(back_populates="socks_users")
-
-    @property
-    def pwdfile_username(self) -> str:
-        # Namespaced so two tenants can both have a user named "alice".
-        # `__` is illegal in bare usernames per our validation.
-        return f"{self.tenant.slug}__{self.username}"

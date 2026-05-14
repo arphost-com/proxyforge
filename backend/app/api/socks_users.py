@@ -59,7 +59,7 @@ def create_socks_user(
         session.commit()
     except IntegrityError as exc:
         session.rollback()
-        raise HTTPException(status.HTTP_409_CONFLICT, "username already exists for this tenant") from exc
+        raise HTTPException(status.HTTP_409_CONFLICT, "username is already taken") from exc
     session.refresh(user)
     proxies.apply_all(session)
     return user

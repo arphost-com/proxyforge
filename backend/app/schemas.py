@@ -98,8 +98,6 @@ class TenantIn(BaseModel):
     def _slug_ok(cls, v: str) -> str:
         if not SLUG_RE.fullmatch(v):
             raise ValueError("slug must be lowercase letters, digits, single dashes")
-        if "__" in v:
-            raise ValueError("slug must not contain '__' (reserved as namespace separator)")
         return v
 
 
@@ -124,8 +122,6 @@ class SocksUserIn(BaseModel):
     def _username_ok(cls, v: str) -> str:
         if not USERNAME_RE.fullmatch(v):
             raise ValueError("username must be lowercase letters, digits, _ or -")
-        if "__" in v:
-            raise ValueError("username must not contain '__' (reserved as namespace separator)")
         return v
 
 

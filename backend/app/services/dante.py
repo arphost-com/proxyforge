@@ -26,10 +26,9 @@ _jinja = Environment(
 
 @dataclass(frozen=True)
 class _UserView:
-    tenant_slug: str
-    username: str
-    pwdfile_username: str
-    from_cidrs: str  # space-separated CIDRs that Dante will accept
+    username: str          # also the on-the-wire and pwdfile username
+    pwdfile_username: str  # kept distinct for clarity; equal to username now
+    from_cidrs: str        # space-separated CIDRs that Dante will accept
 
 
 def _user_views(session: Session) -> list[_UserView]:
@@ -37,18 +36,17 @@ def _user_views(session: Session) -> list[_UserView]:
         session.query(SocksUser, Tenant)
         .join(Tenant, SocksUser.tenant_id == Tenant.id)
         .filter(SocksUser.enabled.is_(True), Tenant.enabled.is_(True))
-        .order_by(Tenant.slug.asc(), SocksUser.username.asc())
+        .order_by(SocksUser.username.asc())
         .all()
     )
     out: list[_UserView] = []
-    for user, tenant in rows:
+    for user, _tenant in rows:
         cidrs = [c.strip() for c in user.ip_allowlist.split(",") if c.strip()]
         from_cidrs = " ".join(cidrs) if cidrs else "0.0.0.0/0"
         out.append(
             _UserView(
-                tenant_slug=tenant.slug,
                 username=user.username,
-                pwdfile_username=f"{tenant.slug}__{user.username}",
+                pwdfile_username=user.username,
                 from_cidrs=from_cidrs,
             )
         )

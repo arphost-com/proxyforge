@@ -13,9 +13,9 @@ applied with `SIGHUP` while connections stay open.
 
 ## Features
 
-- **Multi-tenant** — every proxy user is scoped to a tenant. Pwdfile
-  usernames are namespaced `<tenant_slug>__<username>`, so collisions
-  across customers are impossible.
+- **Multi-tenant** — every proxy user is scoped to a tenant. Usernames
+  are globally unique across the whole install so clients can log in
+  with the bare `<username>`, no tenant prefix.
 - **Two protocols, one credential** — Dante (SOCKS5) and Squid (HTTP
   CONNECT) read the same bcrypt pwdfile. Tell a client `alice`, give
   them the password, and either proxy works.
@@ -143,9 +143,9 @@ the top shows the three addresses your clients will need:
 
 Click `copy` on any chip to copy it to the clipboard.
 
-Use **Create proxy user** to add a user. The wire-level username is
-auto-namespaced to `<tenant_slug>__<username>` — that's what the client
-puts in the proxy auth dialog, **not** the bare username.
+Use **Create proxy user** to add a user. The username they get is what
+they type into the proxy auth dialog verbatim. Usernames are unique
+across the whole install — pick a fresh one if the form 409s.
 
 ### 3. Configure a client
 
@@ -161,10 +161,10 @@ turn on **Automatic Proxy Configuration**, paste the PAC URL. Done.
 #### curl
 ```bash
 # HTTP CONNECT
-curl -x http://acme__alice:hunter2@proxy.example.com:3128 https://example.com/
+curl -x http://alice:hunter2@proxy.example.com:3128 https://example.com/
 
 # SOCKS5 (same credentials)
-curl --socks5 acme__alice:hunter2@proxy.example.com:1080 https://example.com/
+curl --socks5 alice:hunter2@proxy.example.com:1080 https://example.com/
 ```
 
 #### SSH dynamic SOCKS forward through proxyforge

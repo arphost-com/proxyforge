@@ -29,8 +29,8 @@ _jinja = Environment(
 
 @dataclass(frozen=True)
 class _UserView:
-    pwdfile_username: str
-    cidrs: list[str]  # empty list = any source allowed
+    pwdfile_username: str  # bare username — proxy clients log in with this
+    cidrs: list[str]       # empty list = any source allowed
 
 
 def _user_views(session: Session) -> list[_UserView]:
@@ -38,22 +38,17 @@ def _user_views(session: Session) -> list[_UserView]:
         session.query(SocksUser, Tenant)
         .join(Tenant, SocksUser.tenant_id == Tenant.id)
         .filter(SocksUser.enabled.is_(True), Tenant.enabled.is_(True))
-        .order_by(Tenant.slug.asc(), SocksUser.username.asc())
+        .order_by(SocksUser.username.asc())
         .all()
     )
     out: list[_UserView] = []
-    for user, tenant in rows:
+    for user, _tenant in rows:
         cidrs = [c.strip() for c in user.ip_allowlist.split(",") if c.strip()]
         # 0.0.0.0/0 means "any" — skip emitting an ACL so squid's allow-rule
         # doesn't unnecessarily require a src match.
         if cidrs == ["0.0.0.0/0"]:
             cidrs = []
-        out.append(
-            _UserView(
-                pwdfile_username=f"{tenant.slug}__{user.username}",
-                cidrs=cidrs,
-            )
-        )
+        out.append(_UserView(pwdfile_username=user.username, cidrs=cidrs))
     return out
 
 

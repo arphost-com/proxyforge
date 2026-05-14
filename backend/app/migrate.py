@@ -1,11 +1,13 @@
 """Tiny in-place migrator for additive SQLite schema changes.
 
 We don't use Alembic — the app is small and `Base.metadata.create_all`
-covers new tables. The one thing it doesn't handle is adding columns to
-existing tables, which is what this module is for.
+covers new tables. The two things it doesn't handle are:
 
-Pattern: declare each additive change as a `(table, column, ddl)` tuple
-and apply it iff the column doesn't already exist. Idempotent.
+  1. Adding columns to existing tables → handled by `_ADDITIONS`.
+  2. Adding indexes that didn't exist when the table was first created
+     → handled by `_INDEXES` (idempotent CREATE INDEX IF NOT EXISTS).
+
+Both lists are append-only. Each entry runs at most once per DB.
 """
 
 import logging
@@ -19,6 +21,13 @@ log = logging.getLogger(__name__)
 _ADDITIONS: list[tuple[str, str, str]] = [
     ("admin_users", "totp_secret",      "totp_secret VARCHAR(64)"),
     ("admin_users", "totp_enrolled_at", "totp_enrolled_at DATETIME"),
+]
+
+# (index_name, full DDL — must include IF NOT EXISTS so it's safe to re-run).
+_INDEXES: list[tuple[str, str]] = [
+    ("uq_socks_users_username_global",
+     "CREATE UNIQUE INDEX IF NOT EXISTS uq_socks_users_username_global "
+     "ON socks_users(username)"),
 ]
 
 
@@ -35,3 +44,8 @@ def run(engine: Engine) -> None:
         log.warning("migration: adding %s.%s", table, column)
         with engine.begin() as conn:
             conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {ddl}"))
+
+    for name, ddl in _INDEXES:
+        log.info("migration: ensuring index %s", name)
+        with engine.begin() as conn:
+            conn.execute(text(ddl))
