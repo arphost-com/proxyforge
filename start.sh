@@ -23,6 +23,6 @@ case "$cmd" in
   logs)      docker compose logs -f "$@" ;;
   ps)        docker compose ps "$@" ;;
   build)     docker compose build "$@" ;;
-  reload)    docker compose exec backend python -m app.cli reload-dante ;;
+  reload)    docker compose exec backend python -m app.cli reload-proxies ;;
   *)         docker compose "$cmd" "$@" ;;
 esac

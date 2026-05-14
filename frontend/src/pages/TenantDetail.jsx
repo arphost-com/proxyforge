@@ -1,9 +1,32 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { api } from "../api.js";
 
+function CopyChip({ label, value }) {
+  const [ok, setOk] = useState(false);
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(value);
+      setOk(true);
+      setTimeout(() => setOk(false), 1400);
+    } catch {
+      /* ignored — fallback would require a hidden textarea */
+    }
+  }
+  return (
+    <div className="conn">
+      <span className="label">→ {label}</span>
+      <span className="value">{value}</span>
+      <button className={`copy${ok ? " ok" : ""}`} onClick={copy} type="button">
+        {ok ? "copied" : "copy"}
+      </button>
+    </div>
+  );
+}
+
 export default function TenantDetail() {
   const { tenantId } = useParams();
+  const [tenant, setTenant] = useState(null);
   const [users, setUsers] = useState([]);
   const [err, setErr] = useState(null);
   const [form, setForm] = useState({ username: "", password: "", ip_allowlist: "" });
@@ -11,7 +34,12 @@ export default function TenantDetail() {
 
   async function refresh() {
     try {
-      setUsers(await api.listUsers(tenantId));
+      const [t, u] = await Promise.all([
+        api.listTenants().then((all) => all.find((x) => String(x.id) === String(tenantId))),
+        api.listUsers(tenantId),
+      ]);
+      setTenant(t || null);
+      setUsers(u);
     } catch (e) {
       setErr(e.detail || e.message);
     }
@@ -40,7 +68,7 @@ export default function TenantDetail() {
   }
 
   async function destroy(u) {
-    if (!confirm(`Delete SOCKS user "${u.username}"?`)) return;
+    if (!confirm(`Delete proxy user "${u.username}"?`)) return;
     await api.deleteUser(tenantId, u.id);
     await refresh();
   }
@@ -56,87 +84,116 @@ export default function TenantDetail() {
     }
   }
 
-  // Build connection info from the current page URL — the same host the user
-  // is hitting the UI on is the host their PAC + proxies are reachable on.
-  const host = typeof window !== "undefined" ? window.location.hostname : "";
-  const pacUrl =
-    typeof window !== "undefined"
-      ? `${window.location.protocol}//${window.location.host}/pac/proxy.pac`
-      : "";
+  const conn = useMemo(() => {
+    if (typeof window === "undefined") return { host: "", http: "", socks: "", pac: "" };
+    const host = window.location.hostname;
+    const proto = window.location.protocol;
+    return {
+      host,
+      http: `${host}:3128`,
+      socks: `${host}:1080`,
+      pac: `${proto}//${window.location.host}/pac/proxy.pac`,
+    };
+  }, []);
 
   return (
-    <div className="container stack">
+    <div className="container stack fade-in">
       <div className="row between">
-        <h2 style={{ margin: 0 }}>Proxy users</h2>
-        <Link to="/">← back to tenants</Link>
-      </div>
-
-      <div className="card stack">
-        <h3 style={{ margin: 0 }}>Client connection info</h3>
-        <div className="muted">
-          Same credentials work on both proxies. Username in the pwdfile is
-          <code> {`<tenant_slug>__<username>`}</code>.
+        <div>
+          <Link to="/" className="backlink">← all tenants</Link>
+          <h2 style={{ marginTop: "0.4rem" }}>
+            {tenant ? tenant.name : "Tenant"}{" "}
+            {tenant && <span className="mono dim" style={{ fontSize: "0.95rem", fontWeight: 400 }}>· {tenant.slug}</span>}
+          </h2>
         </div>
-        <table>
-          <tbody>
-            <tr>
-              <td>HTTP CONNECT (browsers, macOS, curl)</td>
-              <td><code>{host}:3128</code></td>
-            </tr>
-            <tr>
-              <td>SOCKS5</td>
-              <td><code>{host}:1080</code></td>
-            </tr>
-            <tr>
-              <td>PAC URL</td>
-              <td><code>{pacUrl}</code></td>
-            </tr>
-          </tbody>
-        </table>
+        {tenant && (
+          tenant.enabled
+            ? <span className="pill live"><span className="dot" /> enabled</span>
+            : <span className="pill off"><span className="dot" /> disabled</span>
+        )}
       </div>
 
-      <div className="card stack">
-        <h3 style={{ margin: 0 }}>Create user</h3>
-        <form className="row" onSubmit={createUser}>
-          <input
-            placeholder="username"
-            value={form.username}
-            onChange={(e) => setForm({ ...form, username: e.target.value })}
-            required
-          />
-          <input
-            type="password"
-            placeholder="password"
-            value={form.password}
-            onChange={(e) => setForm({ ...form, password: e.target.value })}
-            required
-            minLength={8}
-          />
-          <input
-            placeholder="IP allowlist (CIDRs, comma-separated, optional)"
-            value={form.ip_allowlist}
-            onChange={(e) => setForm({ ...form, ip_allowlist: e.target.value })}
-            style={{ flex: 1 }}
-          />
-          <button type="submit" disabled={pending}>Create</button>
+      <div className="card hero stack">
+        <div className="row between">
+          <h3>Client connection info</h3>
+          <span className="muted mono" style={{ fontSize: "0.78rem" }}>
+            same credentials work on both proxies
+          </span>
+        </div>
+        <div className="conn-grid">
+          <CopyChip label="HTTP CONNECT" value={conn.http} />
+          <CopyChip label="SOCKS5" value={conn.socks} />
+          <CopyChip label="PAC URL" value={conn.pac} />
+        </div>
+        <div className="muted" style={{ fontSize: "0.86rem" }}>
+          Username on the wire is <code>{tenant ? tenant.slug : "<tenant>"}__&lt;username&gt;</code>{" "}
+          — tenants stay isolated by namespacing the pwdfile.
+          Point a browser at the <code>PAC URL</code> and you're done.
+        </div>
+      </div>
+
+      <div className="card stack tight">
+        <h3>Create proxy user</h3>
+        <form className="form-row" onSubmit={createUser}>
+          <label className="field">
+            username
+            <input
+              placeholder="alice"
+              value={form.username}
+              onChange={(e) => setForm({ ...form, username: e.target.value })}
+              pattern="[a-zA-Z0-9][a-zA-Z0-9_-]*"
+              required
+            />
+          </label>
+          <label className="field">
+            password
+            <input
+              type="password"
+              placeholder="min. 8 characters"
+              value={form.password}
+              onChange={(e) => setForm({ ...form, password: e.target.value })}
+              required
+              minLength={8}
+            />
+          </label>
+          <label className="field" style={{ gridColumn: "span 2" }}>
+            ip allowlist (cidrs, optional)
+            <input
+              placeholder="e.g. 198.51.100.0/24, 203.0.113.10/32"
+              value={form.ip_allowlist}
+              onChange={(e) => setForm({ ...form, ip_allowlist: e.target.value })}
+            />
+          </label>
+          <button type="submit" disabled={pending}>
+            {pending ? "Creating…" : "Create user"}
+          </button>
         </form>
       </div>
 
       {err && <div className="error">{err}</div>}
 
-      <div className="card">
+      <div className="card tablewrap">
         <table>
           <thead>
-            <tr><th>Username</th><th>IP allowlist</th><th>Status</th><th></th></tr>
+            <tr>
+              <th>Username</th>
+              <th>IP allowlist</th>
+              <th>Status</th>
+              <th></th>
+            </tr>
           </thead>
           <tbody>
             {users.map((u) => (
               <tr key={u.id}>
-                <td>{u.username}</td>
-                <td className="muted">{u.ip_allowlist || "any"}</td>
-                <td>{u.enabled ? "enabled" : "disabled"}</td>
-                <td style={{ textAlign: "right" }}>
-                  <button className="secondary" onClick={() => rotate(u)}>Rotate password</button>{" "}
+                <td className="mono" style={{ fontWeight: 500 }}>{u.username}</td>
+                <td className="mono muted">{u.ip_allowlist || "any"}</td>
+                <td>
+                  {u.enabled
+                    ? <span className="pill live"><span className="dot" /> enabled</span>
+                    : <span className="pill off"><span className="dot" /> disabled</span>}
+                </td>
+                <td>
+                  <button className="secondary" onClick={() => rotate(u)}>Rotate</button>{" "}
                   <button className="secondary" onClick={() => toggle(u)}>
                     {u.enabled ? "Disable" : "Enable"}
                   </button>{" "}

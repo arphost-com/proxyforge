@@ -25,32 +25,50 @@ export default function Login({ onLogin }) {
   }
 
   return (
-    <div className="container" style={{ maxWidth: 360, marginTop: "10vh" }}>
-      <div className="card stack">
-        <h2 style={{ margin: 0 }}>proxyforge</h2>
-        <p className="muted" style={{ marginTop: 0 }}>Sign in to continue.</p>
-        <form className="stack" onSubmit={submit}>
-          <input
-            type="email"
-            placeholder="email"
-            autoComplete="username"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            required
-          />
-          <input
-            type="password"
-            placeholder="password"
-            autoComplete="current-password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            required
-          />
+    <div className="login-stage">
+      <div className="login-card stack">
+        <div>
+          <div className="brand-display">
+            proxy<span className="forge">forge</span>
+          </div>
+          <div className="tagline">// multi-tenant proxy infrastructure</div>
+        </div>
+
+        <form className="stack tight" onSubmit={submit}>
+          <label className="field">
+            email
+            <input
+              type="email"
+              placeholder="you@example.com"
+              autoComplete="username"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              required
+              autoFocus
+            />
+          </label>
+          <label className="field">
+            password
+            <input
+              type="password"
+              placeholder="••••••••••••"
+              autoComplete="current-password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              required
+            />
+          </label>
+
           {err && <div className="error">{err}</div>}
-          <button type="submit" disabled={pending}>
-            {pending ? "Signing in…" : "Sign in"}
+
+          <button type="submit" disabled={pending} style={{ marginTop: "0.4rem" }}>
+            {pending ? "Authenticating…" : "Sign in →"}
           </button>
         </form>
+
+        <div className="row" style={{ justifyContent: "center", paddingTop: "0.25rem" }}>
+          <span className="pill live"><span className="dot" /> operational</span>
+        </div>
       </div>
     </div>
   );

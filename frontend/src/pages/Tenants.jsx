@@ -40,47 +40,102 @@ export default function Tenants({ me }) {
     await refresh();
   }
 
+  const enabledCount = tenants.filter((t) => t.enabled).length;
+
   return (
-    <div className="container stack">
-      <h2 style={{ marginBottom: 0 }}>Tenants</h2>
+    <div className="container stack fade-in">
+      <div className="row between">
+        <div>
+          <h2>Tenants</h2>
+          <div className="muted" style={{ marginTop: "0.25rem", fontSize: "0.9rem" }}>
+            Isolated namespaces — each tenant's proxy users never collide with another's.
+          </div>
+        </div>
+        <span className="pill live"><span className="dot" /> proxies online</span>
+      </div>
+
+      <div className="stats">
+        <div className="stat">
+          <span className="k">Tenants</span>
+          <span className="v">{tenants.length}</span>
+        </div>
+        <div className="stat">
+          <span className="k">Enabled</span>
+          <span className="v">{enabledCount}</span>
+        </div>
+        <div className="stat">
+          <span className="k">Your role</span>
+          <span className="v" style={{ fontSize: "1.05rem", letterSpacing: 0 }}>
+            {me.is_platform_admin ? "platform" : me.tenant_slug}
+          </span>
+        </div>
+      </div>
 
       {me.is_platform_admin && (
-        <div className="card stack">
-          <h3 style={{ margin: 0 }}>Create tenant</h3>
-          <form className="row" onSubmit={createTenant}>
-            <input
-              placeholder="slug (e.g. acme)"
-              value={slug}
-              onChange={(e) => setSlug(e.target.value)}
-              required
-            />
-            <input
-              placeholder="name (e.g. Acme Corp)"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              required
-            />
-            <button type="submit" disabled={pending}>Create</button>
+        <div className="card stack tight">
+          <h3>Create tenant</h3>
+          <form className="form-row" onSubmit={createTenant}>
+            <label className="field">
+              slug
+              <input
+                placeholder="acme"
+                value={slug}
+                onChange={(e) => setSlug(e.target.value)}
+                pattern="[a-z0-9][a-z0-9_-]*"
+                required
+              />
+            </label>
+            <label className="field">
+              display name
+              <input
+                placeholder="Acme Corp"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                required
+              />
+            </label>
+            <button type="submit" disabled={pending}>
+              {pending ? "Creating…" : "Create tenant"}
+            </button>
           </form>
         </div>
       )}
 
       {err && <div className="error">{err}</div>}
 
-      <div className="card">
+      <div className="card tablewrap">
         <table>
           <thead>
-            <tr><th>Slug</th><th>Name</th><th>Status</th><th></th></tr>
+            <tr>
+              <th>Slug</th>
+              <th>Display name</th>
+              <th>Status</th>
+              <th></th>
+            </tr>
           </thead>
           <tbody>
             {tenants.map((t) => (
               <tr key={t.id}>
-                <td><Link to={`/tenants/${t.id}`}>{t.slug}</Link></td>
+                <td>
+                  <Link to={`/tenants/${t.id}`} className="mono" style={{ fontWeight: 500 }}>
+                    {t.slug}
+                  </Link>
+                </td>
                 <td>{t.name}</td>
-                <td>{t.enabled ? "enabled" : "disabled"}</td>
-                <td style={{ textAlign: "right" }}>
+                <td>
+                  {t.enabled
+                    ? <span className="pill live"><span className="dot" /> enabled</span>
+                    : <span className="pill off"><span className="dot" /> disabled</span>}
+                </td>
+                <td>
+                  <Link to={`/tenants/${t.id}`}>
+                    <button className="secondary">Manage →</button>
+                  </Link>
                   {me.is_platform_admin && (
-                    <button className="danger" onClick={() => destroy(t)}>Delete</button>
+                    <>
+                      {" "}
+                      <button className="danger" onClick={() => destroy(t)}>Delete</button>
+                    </>
                   )}
                 </td>
               </tr>

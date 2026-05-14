@@ -1,105 +1,304 @@
 # proxyforge
 
-Multitenant web admin UI for the [Dante SOCKS server](https://www.inet.no/dante/).
-Sister product to ARPVPN/arpvpnpro.
+> Multi-tenant web admin for SOCKS5 (Dante) **and** HTTP CONNECT (Squid)
+> proxies. One credential, two protocols, hot-reloaded from a web UI.
+> Sister product to ARPVPN / arpvpnpro.
 
-## Features (v0.1)
+A single sign-in lets you carve a SOCKS user namespace per customer, hand
+them a PAC URL, and they're online. No SSH, no Linux user management, no
+service restarts: every change is rendered into config + pwdfile and
+applied with `SIGHUP` while connections stay open.
 
-- Multi-tenant admin UI (platform admins + per-tenant admins)
-- Per-tenant SOCKS user management (create / disable / change password / IP allow-list)
-- Auto-renders `danted.conf` and a PAM-readable pwdfile from the database
-- Hot-reloads `danted` on every change via `SIGHUP` — no connection drops
-- SQLite for state, JWT cookie auth for the admin UI
+---
 
-## Quick start
+## Features
 
-```bash
-git clone <gitlab-url> proxyforge && cd proxyforge
-cp .env.example .env
-$EDITOR .env   # set PROXYFORGE_JWT_SECRET (openssl rand -hex 32) + bootstrap admin
-./start.sh up
-```
+- **Multi-tenant** — every proxy user is scoped to a tenant. Pwdfile
+  usernames are namespaced `<tenant_slug>__<username>`, so collisions
+  across customers are impossible.
+- **Two protocols, one credential** — Dante (SOCKS5) and Squid (HTTP
+  CONNECT) read the same bcrypt pwdfile. Tell a client `alice`, give
+  them the password, and either proxy works.
+- **PAC autoconfig** — `/pac/proxy.pac` is served unauthenticated so a
+  browser or macOS Network settings can fetch it before the auth
+  challenge. Falls back to SOCKS5 for the rare client that prefers it.
+- **Hot reload** — `SIGHUP` to both daemons via a shared PID namespace.
+  No connection drops.
+- **IP allowlist per user** — comma-separated CIDRs enforced by both
+  proxies. Leave blank for any-source.
+- **Roles** — platform admins see everything, tenant admins see only
+  their own tenant.
+- **State** — SQLite file mounted into `/data`, HMAC-JWT cookie auth
+  (`Secure` + `HttpOnly` + `SameSite=Lax`).
 
-| Service | Default URL |
-|---------|-------------|
-| Admin UI | http://localhost:8088 |
-| SOCKS proxy | localhost:1080 |
-
-Sign in with the bootstrap admin you set in `.env`.
+---
 
 ## Architecture
 
-Three containers in one compose stack:
+Four containers in one compose stack:
 
 ```
-   ┌─────────────┐         ┌─────────────┐         ┌─────────────┐
-   │   browser   │◀────────│  frontend   │────────▶│   backend   │
-   └─────────────┘  :8088  │   (nginx)   │  /api   │  (FastAPI)  │
-                           └─────────────┘         └──────┬──────┘
-                                                          │ writes
-                                                          ▼
-                                                   ┌─────────────┐
-                                                   │  /etc/dante │ ◀── shared volume
-                                                   │ danted.conf │
-                                                   │   pwdfile   │
-                                                   └──────┬──────┘
-                                                          │ reads
-                                                          ▼
-   ┌─────────────┐  :1080  ┌─────────────┐
-   │SOCKS client │────────▶│    dante    │
-   └─────────────┘         └─────────────┘
+                ┌────────────┐
+   browser ───▶│  frontend  │──▶ /api  ──┐
+   :8088       │  (nginx)   │             ▼
+                └─────┬──────┘      ┌──────────┐
+                      │             │  backend │
+                      └─▶ /pac   ──▶│ (FastAPI)│
+                                    └────┬─────┘
+                                         │ renders
+                                         ▼
+                                ┌────────────────┐
+                                │   /etc/dante   │── shared volume
+                                │  danted.conf   │
+                                │   squid.conf   │
+                                │    pwdfile     │
+                                └────┬───────────┘
+                                     │ reads
+                         ┌───────────┴───────────┐
+                         ▼                       ▼
+                 ┌──────────────┐       ┌──────────────┐
+   :1080  ──────▶│    dante     │       │    squid     │◀──── :3128
+   SOCKS5        └──────────────┘       └──────────────┘     HTTP CONNECT
 ```
 
-The `backend` and `dante` containers share a PID namespace so the backend can
-`kill -HUP` Dante's pid to reload the rendered config in place.
+The `backend`, `dante`, and `squid` containers share a PID namespace
+(`pid: service:dante` in compose) so the backend can `kill -HUP` either
+daemon to apply config changes without restart.
 
-See [CLAUDE.md](./CLAUDE.md) for the full design doc and the multitenancy model.
+See [CLAUDE.md](./CLAUDE.md) for the multitenancy model.
+
+---
+
+## Install
+
+### Prerequisites
+- Docker + Docker Compose v2
+- A host with ports `8088` (admin UI), `1080` (SOCKS5), and `3128` (HTTP)
+  free, or override them in `.env`.
+
+### Step-by-step
+
+```bash
+# 1. Clone the repo
+git clone ssh://git@10.10.10.96:2424/arphost/proxyforge.git
+cd proxyforge
+
+# 2. Configure
+cp .env.example .env
+$EDITOR .env
+#   - PROXYFORGE_JWT_SECRET=<openssl rand -hex 32>
+#   - PROXYFORGE_BOOTSTRAP_ADMIN_EMAIL=you@example.com
+#   - PROXYFORGE_BOOTSTRAP_ADMIN_PASSWORD=<a real password>
+#   - PROXYFORGE_PUBLIC_PROXY_HOST=proxy.example.com   # optional, see below
+#   - PROXYFORGE_COOKIE_SECURE=true                    # set true behind HTTPS
+
+# 3. Build + launch
+./start.sh up
+```
+
+That's it. The four containers come up, the backend seeds the bootstrap
+admin into SQLite, and the proxies pick up an empty config and listen.
+
+| Service | Default URL |
+|---------|-------------|
+| Admin UI | <http://localhost:8088> |
+| SOCKS5 proxy | `localhost:1080` |
+| HTTP CONNECT proxy | `localhost:3128` |
+| PAC autoconfig | <http://localhost:8088/pac/proxy.pac> |
+
+Sign in with the bootstrap admin credentials from `.env`.
+
+### Important `.env` knobs
+
+| Variable | Purpose |
+|---|---|
+| `PROXYFORGE_HTTP_PORT` | Host port for the admin UI (default `8088`). |
+| `PROXYFORGE_SOCKS_PORT` | Host port for SOCKS5 (default `1080`). |
+| `PROXYFORGE_SQUID_HTTP_PORT` | Host port for HTTP CONNECT (default `3128`). |
+| `PROXYFORGE_PUBLIC_PROXY_HOST` | Hostname clients should use in the PAC and as the proxy address. If empty, the PAC handler infers it from the inbound `Host` header — fine for LAN testing, set explicitly in production. |
+| `PROXYFORGE_DANTE_EXTERNAL` | Outbound interface name dante binds to (default `eth0`). |
+| `PROXYFORGE_DATA_DIR` (`DATA_FOLDER`) | Host path mounted at `/data` for the SQLite DB. |
+| `PROXYFORGE_COOKIE_SECURE` | Set `true` once you're behind HTTPS so session cookies get the `Secure` flag. |
+
+---
+
+## Use
+
+### 1. Create a tenant
+
+Platform admins land on the **Tenants** page after login. Use the
+**Create tenant** card — `slug` is the wire-level identifier (lowercase,
+no spaces), `display name` is what shows in the UI.
+
+### 2. Create proxy users for that tenant
+
+Click `manage` on a tenant row. The **Client connection info** card at
+the top shows the three addresses your clients will need:
+
+| Field | Example | Notes |
+|---|---|---|
+| HTTP CONNECT | `proxy.example.com:3128` | Browsers, macOS, curl, most CLIs. |
+| SOCKS5 | `proxy.example.com:1080` | SSH dynamic-forward style clients. |
+| PAC URL | `https://proxy.example.com/pac/proxy.pac` | One-line setup for browsers + OS. |
+
+Click `copy` on any chip to copy it to the clipboard.
+
+Use **Create proxy user** to add a user. The wire-level username is
+auto-namespaced to `<tenant_slug>__<username>` — that's what the client
+puts in the proxy auth dialog, **not** the bare username.
+
+### 3. Configure a client
+
+#### Browser (Firefox, Chrome) — easiest
+Network settings → Proxy → "Automatic proxy configuration URL" → paste
+the PAC URL. The browser fetches the PAC, picks HTTP CONNECT, and
+prompts for credentials on the first request.
+
+#### macOS — system-wide
+System Settings → Network → your interface → **Details…** → Proxies →
+turn on **Automatic Proxy Configuration**, paste the PAC URL. Done.
+
+#### curl
+```bash
+# HTTP CONNECT
+curl -x http://acme__alice:hunter2@proxy.example.com:3128 https://example.com/
+
+# SOCKS5 (same credentials)
+curl --socks5 acme__alice:hunter2@proxy.example.com:1080 https://example.com/
+```
+
+#### SSH dynamic SOCKS forward through proxyforge
+```bash
+# Use proxyforge as a SOCKS5 bouncer
+ssh -D 9000 -o ProxyCommand='nc -X 5 -x proxy.example.com:1080 %h %p' bastion.internal
+```
+
+### 4. Rotate, disable, delete
+
+The user table has `Rotate`, `Disable`/`Enable`, and `Delete`. Every
+action re-renders the pwdfile + both proxy configs and SIGHUPs the
+daemons. Existing connections survive; new auth attempts pick up the
+new state immediately.
+
+> Note: Squid caches authentication results for 5 minutes
+> (`credentialsttl`). A disabled user is **denied** in seconds (squid's
+> access ACL re-renders and removes their `allow` rule), but the
+> 407→403 transition is a side effect, not a bug.
+
+---
+
+## Operations
+
+```bash
+./start.sh up        # build + start (or rebuild a changed image)
+./start.sh pull      # pull published images from the registry
+./start.sh logs      # follow all four containers
+./start.sh logs squid
+./start.sh reload    # force a config re-render + SIGHUP both daemons
+./start.sh ps
+./start.sh down
+```
+
+Status pages worth bookmarking:
+- `GET /healthz` (backend internal, 200/204 if alive)
+- `POST /api/system/reload-proxies` — platform admin only, returns
+  `{"dante": {"users": N, "reloaded": true}, "squid": {"reloaded": true}}`
+
+### Backups
+- `${DATA_FOLDER}/proxyforge.sqlite3` is the only stateful file.
+- `/etc/dante/{danted.conf,squid.conf,pwdfile}` are **derived** — never
+  hand-edit them, they're overwritten on the next change.
+
+### Updating
+```bash
+git pull
+./start.sh up        # rebuilds only the images whose context changed
+```
+
+---
 
 ## Development
 
-```bash
-./start.sh up        # build + start the stack
-./start.sh logs      # tail all logs
-./start.sh logs dante
-./start.sh reload    # force a Dante config re-render + SIGHUP
-./start.sh down      # stop everything
-```
-
-Backend tests:
+### Backend (FastAPI + SQLAlchemy + SQLite)
 
 ```bash
 cd backend
+python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt -r requirements-dev.txt
 pytest -q
 ```
 
-Frontend dev server (talks to the running backend):
+### Frontend (Vite + React)
 
 ```bash
 cd frontend
 npm install
-npm run dev
+npm run dev      # serves on :5173, proxies /api → http://localhost:8000
 ```
+
+### Layout
+
+```
+proxyforge/
+├── backend/
+│   └── app/
+│       ├── api/          FastAPI routers (auth, tenants, users, pac, system)
+│       ├── services/     dante.py, squid.py, proxies.py, pwdfile.py
+│       ├── templates/    danted.conf.j2, squid.conf.j2
+│       ├── cli.py        `python -m app.cli reload-proxies`
+│       └── ...
+├── frontend/
+│   └── src/              Vite + React (no UI lib — pure CSS, ~600 LOC)
+├── dante/                Custom dante-server image (Debian, pam_pwdfile)
+├── squid/                Custom squid image (Debian, basic_ncsa_auth)
+├── docker-compose.yml
+├── start.sh
+└── .env.example
+```
+
+---
 
 ## Production deploy
 
-The GitLab CI pipeline (`.gitlab-ci.yml`) publishes three images to the
-arphost GitLab registry on every commit to the default branch:
+The GitLab CI pipeline (`.gitlab-ci.yml`) publishes four images to the
+arphost registry on every `main` commit:
 
 - `10.10.10.96:5050/arphost/proxyforge/backend:latest`
 - `10.10.10.96:5050/arphost/proxyforge/frontend:latest`
 - `10.10.10.96:5050/arphost/proxyforge/dante:latest`
+- `10.10.10.96:5050/arphost/proxyforge/squid:latest`
 
-On the production host, set the `PROXYFORGE_*_IMAGE` vars in `.env` to the
-published tags and run `./start.sh pull && ./start.sh up`.
+On the production host:
 
-## Security notes
+```bash
+# Point .env at the registry tags
+PROXYFORGE_BACKEND_IMAGE=10.10.10.96:5050/arphost/proxyforge/backend:latest
+PROXYFORGE_FRONTEND_IMAGE=10.10.10.96:5050/arphost/proxyforge/frontend:latest
+PROXYFORGE_DANTE_IMAGE=10.10.10.96:5050/arphost/proxyforge/dante:latest
+PROXYFORGE_SQUID_IMAGE=10.10.10.96:5050/arphost/proxyforge/squid:latest
 
-- All containers run as a non-root user with a HEALTHCHECK.
+./start.sh pull && ./start.sh up -d
+```
+
+Put nginx/Caddy in front of `:8088` and terminate TLS there. Then set
+`PROXYFORGE_COOKIE_SECURE=true` and restart.
+
+---
+
+## Security
+
+- All four containers run as a non-root user with a `HEALTHCHECK`.
 - The pwdfile is bcrypt-hashed (htpasswd format), `0600`, owned by the
-  Dante process user only.
-- SOCKS users are **not** real Linux users. Auth happens via PAM →
-  `pam_pwdfile` → flat file managed by the backend.
-- Admin sessions use HMAC-signed JWT cookies, `Secure` + `HttpOnly` +
-  `SameSite=Lax`.
-- All SQL goes through SQLAlchemy parameterised queries (no f-string SQL).
+  proxy daemons' UID (1001) — same UID the backend writes it as.
+- Proxy users are **not** Linux users. Dante uses PAM →
+  `pam_pwdfile`; Squid uses `basic_ncsa_auth` directly. Both read the
+  same flat file the backend renders.
+- Admin sessions use HMAC-signed JWT cookies — `Secure` (when
+  `PROXYFORGE_COOKIE_SECURE=true`) + `HttpOnly` + `SameSite=Lax`.
+- All SQL goes through SQLAlchemy parameterised queries; no f-string
+  SQL.
+- Atomic config writes: render → tmp file in same dir → `os.replace`.
+  The proxies never see a half-written config.
+- PAC endpoint is intentionally unauthenticated (browsers fetch it
+  before they can prompt for credentials). Auth happens at the proxy
+  itself.

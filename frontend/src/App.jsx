@@ -1,12 +1,21 @@
 import { useEffect, useState } from "react";
-import { Navigate, Route, Routes, useNavigate } from "react-router-dom";
+import { Link, Navigate, Route, Routes, useNavigate } from "react-router-dom";
 import { api } from "./api.js";
 import Login from "./pages/Login.jsx";
 import Tenants from "./pages/Tenants.jsx";
 import TenantDetail from "./pages/TenantDetail.jsx";
 
+function Brand() {
+  return (
+    <Link to="/" className="brandmark" style={{ color: "inherit" }}>
+      <span className="glyph">P</span>
+      <span>proxy<span className="forge">forge</span></span>
+    </Link>
+  );
+}
+
 export default function App() {
-  const [me, setMe] = useState(undefined);   // undefined = loading; null = anon
+  const [me, setMe] = useState(undefined); // undefined = loading; null = anon
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -22,7 +31,7 @@ export default function App() {
   if (me === undefined) {
     return (
       <div className="container">
-        <p className="muted">Loading…</p>
+        <span className="pill"><span className="dot" /> Booting</span>
       </div>
     );
   }
@@ -31,10 +40,12 @@ export default function App() {
     <>
       {me && (
         <nav className="topbar">
-          <span className="brand">proxyforge</span>
-          <span className="muted">
-            {me.email} {me.is_platform_admin ? "(platform)" : `(tenant: ${me.tenant_slug})`}
-            {"  "}
+          <Brand />
+          <div className="userbox">
+            <span className="pill role">
+              {me.is_platform_admin ? "platform admin" : `tenant · ${me.tenant_slug}`}
+            </span>
+            <span className="email">{me.email}</span>
             <button
               className="secondary"
               onClick={async () => {
@@ -45,7 +56,7 @@ export default function App() {
             >
               Sign out
             </button>
-          </span>
+          </div>
         </nav>
       )}
       <Routes>
