@@ -10,9 +10,16 @@ CONF_DIR=/etc/dante
 CONF=${CONF_DIR}/squid.conf
 PIDFILE=${CONF_DIR}/squid.pid
 DEFAULT_CONF=/usr/local/share/proxyforge/default-squid.conf
+SHARED_LOG_DIR=/var/log/proxyforge
 
 mkdir -p "$CONF_DIR"
 chown proxy:proxy "$CONF_DIR" 2>/dev/null || true
+
+# Shared logs volume — fresh volumes come up root-owned. proxy needs to
+# write here so the backend (also UID 1001) can tail the access log.
+mkdir -p "$SHARED_LOG_DIR"
+chown proxy:proxy "$SHARED_LOG_DIR" 2>/dev/null || true
+chmod 0755 "$SHARED_LOG_DIR" 2>/dev/null || true
 
 # First-boot bootstrap. Backend overwrites this on its own startup.
 if [[ ! -f "$CONF" ]]; then

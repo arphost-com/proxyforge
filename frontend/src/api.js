@@ -53,6 +53,9 @@ export const api = {
   deleteUser: (tenantId, userId) =>
     request("DELETE", `/api/tenants/${tenantId}/socks-users/${userId}`),
 
+  // stats
+  tenantUsage: (tenantId) => request("GET", `/api/tenants/${tenantId}/usage`),
+
   // admins
   listAdmins: () => request("GET", "/api/admins"),
   createAdmin: (payload) => request("POST", "/api/admins", payload),

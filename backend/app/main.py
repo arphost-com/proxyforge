@@ -4,13 +4,13 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import Session
 
-from .api import admins, auth, pac, socks_users, system, tenants
+from .api import admins, auth, pac, socks_users, stats, system, tenants
 from .config import settings
 from .db import Base, SessionLocal, engine
 from . import migrate
 from .models import AdminUser
 from .security import hash_admin_password
-from .services import proxies
+from .services import proxies, stats_tailer
 
 log = logging.getLogger(__name__)
 
@@ -69,8 +69,14 @@ def create_app() -> FastAPI:
     app.include_router(admins.router)
     app.include_router(tenants.router)
     app.include_router(socks_users.router)
+    app.include_router(stats.router)
     app.include_router(system.router)
     app.include_router(pac.router)
+
+    # Kick off the squid log tailer as a daemon thread. The lifespan
+    # of FastAPI is the process lifespan, so we don't need to add a
+    # shutdown hook — daemon threads die with the interpreter.
+    stats_tailer.start()
 
     return app
 

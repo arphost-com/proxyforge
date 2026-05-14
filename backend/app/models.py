@@ -88,3 +88,57 @@ class SocksUser(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
 
     tenant: Mapped[Tenant] = relationship(back_populates="socks_users")
+    usage: Mapped["UserUsage"] = relationship(
+        back_populates="user", uselist=False, cascade="all, delete-orphan"
+    )
+
+
+class ConnectionEvent(Base):
+    """One row per parsed squid access.log line that we attribute to a
+    known SocksUser. Kept lean — sparkline + recent-activity queries hit
+    this table; long-term totals come from UserUsage."""
+
+    __tablename__ = "connection_events"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("socks_users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    ts: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, index=True)
+    proxy_kind: Mapped[str] = mapped_column(String(8), nullable=False)  # "http" or "socks"
+    src_ip: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    dst: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    bytes_total: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    duration_ms: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    status_code: Mapped[int | None] = mapped_column(Integer, nullable=True)
+
+
+class UserUsage(Base):
+    """Per-user rollup, updated synchronously with every parsed event so
+    the UI can render usage without scanning ConnectionEvent."""
+
+    __tablename__ = "user_usage"
+
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("socks_users.id", ondelete="CASCADE"), primary_key=True
+    )
+    bytes_total: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    conn_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    last_seen: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_src_ip: Mapped[str | None] = mapped_column(String(64), nullable=True)
+
+    user: Mapped[SocksUser] = relationship(back_populates="usage")
+
+
+class LogCursor(Base):
+    """Where the tailer left off in a given log file. Persisted so we
+    don't double-count after a backend restart."""
+
+    __tablename__ = "log_cursors"
+
+    path: Mapped[str] = mapped_column(String(255), primary_key=True)
+    inode: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    offset: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=_utcnow, onupdate=_utcnow, nullable=False
+    )

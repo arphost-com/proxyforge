@@ -138,3 +138,22 @@ class SocksUserOut(_ORM):
     enabled: bool
     ip_allowlist: str
     created_at: datetime
+
+
+# --- Usage / stats ----------------------------------------------------------
+
+
+class UserUsageOut(BaseModel):
+    user_id: int
+    username: str
+    bytes_total: int
+    conn_count: int
+    last_seen: datetime | None
+    last_src_ip: str | None
+
+
+class TenantUsageOut(BaseModel):
+    tenant_id: int
+    bytes_total: int
+    conn_count: int
+    users: list[UserUsageOut]

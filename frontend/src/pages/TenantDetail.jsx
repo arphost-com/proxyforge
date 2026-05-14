@@ -25,28 +25,63 @@ function CopyChip({ label, value }) {
   );
 }
 
+function formatBytes(n) {
+  if (n == null) return "—";
+  if (n < 1024) return `${n} B`;
+  const units = ["KiB", "MiB", "GiB", "TiB"];
+  let v = n / 1024;
+  for (const u of units) {
+    if (v < 1024) return `${v.toFixed(v < 10 ? 2 : 1)} ${u}`;
+    v /= 1024;
+  }
+  return `${v.toFixed(1)} PiB`;
+}
+
+function formatRelative(iso) {
+  if (!iso) return "never";
+  const t = new Date(iso).getTime();
+  const diff = Date.now() - t;
+  if (diff < 60_000) return "just now";
+  if (diff < 3600_000) return `${Math.round(diff / 60_000)}m ago`;
+  if (diff < 86_400_000) return `${Math.round(diff / 3600_000)}h ago`;
+  return `${Math.round(diff / 86_400_000)}d ago`;
+}
+
 export default function TenantDetail({ me }) {
   const { tenantId } = useParams();
   const [tenant, setTenant] = useState(null);
   const [users, setUsers] = useState([]);
+  const [usage, setUsage] = useState({ bytes_total: 0, conn_count: 0, users: [] });
   const [err, setErr] = useState(null);
   const [form, setForm] = useState({ username: "", password: "", ip_allowlist: "" });
   const [pending, setPending] = useState(false);
 
   async function refresh() {
     try {
-      const [t, u] = await Promise.all([
+      const [t, u, usg] = await Promise.all([
         api.listTenants().then((all) => all.find((x) => String(x.id) === String(tenantId))),
         api.listUsers(tenantId),
+        api.tenantUsage(tenantId).catch(() => null),
       ]);
       setTenant(t || null);
       setUsers(u);
+      if (usg) setUsage(usg);
     } catch (e) {
       setErr(e.detail || e.message);
     }
   }
 
   useEffect(() => { refresh(); }, [tenantId]);
+  useEffect(() => {
+    // Light auto-refresh so freshly-attributed events show up without
+    // the admin having to reload. Polling-only, ~5s. Cheap.
+    const t = setInterval(() => {
+      api.tenantUsage(tenantId).then(setUsage).catch(() => {});
+    }, 5000);
+    return () => clearInterval(t);
+  }, [tenantId]);
+
+  const usageByUser = Object.fromEntries(usage.users.map((u) => [u.user_id, u]));
 
   async function createUser(e) {
     e.preventDefault();
@@ -132,6 +167,23 @@ export default function TenantDetail({ me }) {
         </div>
       </div>
 
+      <div className="stats">
+        <div className="stat">
+          <span className="k">Active users</span>
+          <span className="v">{users.filter((u) => u.enabled).length}</span>
+        </div>
+        <div className="stat">
+          <span className="k">Total connections</span>
+          <span className="v">{usage.conn_count}</span>
+        </div>
+        <div className="stat">
+          <span className="k">Data through proxy</span>
+          <span className="v" style={{ fontSize: "1.2rem", letterSpacing: 0 }}>
+            {formatBytes(usage.bytes_total)}
+          </span>
+        </div>
+      </div>
+
       <div className="card stack tight">
         <h3>Create proxy user</h3>
         <form className="form-row" onSubmit={createUser}>
@@ -178,15 +230,28 @@ export default function TenantDetail({ me }) {
             <tr>
               <th>Username</th>
               <th>IP allowlist</th>
+              <th>Usage</th>
               <th>Status</th>
               <th></th>
             </tr>
           </thead>
           <tbody>
-            {users.map((u) => (
+            {users.map((u) => {
+              const us = usageByUser[u.id];
+              return (
               <tr key={u.id}>
                 <td className="mono" style={{ fontWeight: 500 }}>{u.username}</td>
                 <td className="mono muted">{u.ip_allowlist || "any"}</td>
+                <td>
+                  <div className="mono" style={{ fontSize: "0.85rem" }}>
+                    <span style={{ color: "var(--teal-strong)" }}>{formatBytes(us?.bytes_total || 0)}</span>
+                    <span className="dim"> · {us?.conn_count || 0} conn</span>
+                  </div>
+                  <div className="dim" style={{ fontSize: "0.78rem" }}>
+                    {us?.last_seen ? `last ${formatRelative(us.last_seen)}` : "never used"}
+                    {us?.last_src_ip && <span className="mono"> · {us.last_src_ip}</span>}
+                  </div>
+                </td>
                 <td>
                   {u.enabled
                     ? <span className="pill live"><span className="dot" /> enabled</span>
@@ -200,9 +265,10 @@ export default function TenantDetail({ me }) {
                   <button className="danger" onClick={() => destroy(u)}>Delete</button>
                 </td>
               </tr>
-            ))}
+              );
+            })}
             {users.length === 0 && (
-              <tr><td colSpan={4} className="muted">No proxy users yet.</td></tr>
+              <tr><td colSpan={5} className="muted">No proxy users yet.</td></tr>
             )}
           </tbody>
         </table>
