@@ -62,6 +62,7 @@ def _me_out(admin: AdminUser, session: Session) -> schemas.MeOut:
         if tenant is not None:
             tenant_slug = tenant.slug
     return schemas.MeOut(
+        id=admin.id,
         email=admin.email,
         is_platform_admin=admin.is_platform_admin,
         tenant_id=admin.tenant_id,

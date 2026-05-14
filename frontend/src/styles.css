@@ -313,6 +313,22 @@ nav.topbar {
   color: var(--fg-soft);
 }
 .userbox .email { font-family: var(--font-mono); font-size: 0.82rem; color: var(--fg-soft); }
+.userbox .navlink {
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--fg-muted);
+  padding: 0.32rem 0.6rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid transparent;
+  transition: color .15s, border-color .15s, background .15s;
+}
+.userbox .navlink:hover {
+  color: var(--teal-strong);
+  border-color: var(--border-hover);
+  background: var(--accent-glow-soft);
+}
 
 /* --- pills + status ---------------------------------------------------- */
 

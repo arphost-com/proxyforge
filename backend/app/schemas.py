@@ -20,10 +20,35 @@ class LoginIn(BaseModel):
 
 
 class MeOut(BaseModel):
+    id: int
     email: EmailStr
     is_platform_admin: bool
     tenant_id: int | None
     tenant_slug: str | None
+
+
+# --- Admin users ------------------------------------------------------------
+
+
+class AdminUserIn(BaseModel):
+    email: EmailStr
+    password: str = Field(min_length=10, max_length=256)
+    is_platform_admin: bool = False
+    tenant_id: int | None = None
+
+
+class AdminUserPatch(BaseModel):
+    password: str | None = Field(default=None, min_length=10, max_length=256)
+    enabled: bool | None = None
+
+
+class AdminUserOut(_ORM):
+    id: int
+    email: EmailStr
+    is_platform_admin: bool
+    tenant_id: int | None
+    enabled: bool
+    created_at: datetime
 
 
 # --- Tenants ----------------------------------------------------------------

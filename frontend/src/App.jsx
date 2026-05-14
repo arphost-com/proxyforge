@@ -4,6 +4,7 @@ import { api } from "./api.js";
 import Login from "./pages/Login.jsx";
 import Tenants from "./pages/Tenants.jsx";
 import TenantDetail from "./pages/TenantDetail.jsx";
+import Admins from "./pages/Admins.jsx";
 
 function Brand() {
   return (
@@ -42,6 +43,9 @@ export default function App() {
         <nav className="topbar">
           <Brand />
           <div className="userbox">
+            {me.is_platform_admin && (
+              <Link to="/admins" className="navlink">admins</Link>
+            )}
             <span className="pill role">
               {me.is_platform_admin ? "platform admin" : `tenant · ${me.tenant_slug}`}
             </span>
@@ -71,6 +75,14 @@ export default function App() {
         <Route
           path="/tenants/:tenantId"
           element={me ? <TenantDetail me={me} /> : <Navigate to="/login" replace />}
+        />
+        <Route
+          path="/admins"
+          element={
+            me && me.is_platform_admin
+              ? <Admins me={me} />
+              : <Navigate to={me ? "/" : "/login"} replace />
+          }
         />
       </Routes>
     </>

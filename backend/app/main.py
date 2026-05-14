@@ -4,7 +4,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import Session
 
-from .api import auth, pac, socks_users, system, tenants
+from .api import admins, auth, pac, socks_users, system, tenants
 from .config import settings
 from .db import Base, SessionLocal, engine
 from .models import AdminUser
@@ -64,6 +64,7 @@ def create_app() -> FastAPI:
         return {"status": "ok"}
 
     app.include_router(auth.router)
+    app.include_router(admins.router)
     app.include_router(tenants.router)
     app.include_router(socks_users.router)
     app.include_router(system.router)

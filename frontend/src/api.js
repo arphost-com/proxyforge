@@ -44,6 +44,12 @@ export const api = {
   deleteUser: (tenantId, userId) =>
     request("DELETE", `/api/tenants/${tenantId}/socks-users/${userId}`),
 
+  // admins
+  listAdmins: () => request("GET", "/api/admins"),
+  createAdmin: (payload) => request("POST", "/api/admins", payload),
+  updateAdmin: (id, patch) => request("PATCH", `/api/admins/${id}`, patch),
+  deleteAdmin: (id) => request("DELETE", `/api/admins/${id}`),
+
   // system
   reloadProxies: () => request("POST", "/api/system/reload-proxies"),
 };

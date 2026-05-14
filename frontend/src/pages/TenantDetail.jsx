@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { api } from "../api.js";
+import AdminsPanel from "../components/AdminsPanel.jsx";
 
 function CopyChip({ label, value }) {
   const [ok, setOk] = useState(false);
@@ -24,7 +25,7 @@ function CopyChip({ label, value }) {
   );
 }
 
-export default function TenantDetail() {
+export default function TenantDetail({ me }) {
   const { tenantId } = useParams();
   const [tenant, setTenant] = useState(null);
   const [users, setUsers] = useState([]);
@@ -206,6 +207,11 @@ export default function TenantDetail() {
             )}
           </tbody>
         </table>
+      </div>
+
+      <div>
+        <h3 style={{ marginTop: "0.5rem", marginBottom: "0.8rem" }}>Tenant administrators</h3>
+        <AdminsPanel me={me} tenantId={tenantId} tenantSlug={tenant?.slug} />
       </div>
     </div>
   );
