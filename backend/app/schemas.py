@@ -19,6 +19,41 @@ class LoginIn(BaseModel):
     password: str = Field(min_length=1, max_length=256)
 
 
+class LoginChallenge(BaseModel):
+    """Returned by /login when the admin has TOTP enrolled — UI must
+    follow up with /login-2fa carrying this token + the 6-digit code."""
+    needs_2fa: bool = True
+    challenge_token: str
+
+
+class Login2FAIn(BaseModel):
+    challenge_token: str
+    code: str = Field(min_length=6, max_length=12)  # 6 digits OR recovery (10 hex)
+    is_recovery: bool = False
+
+
+class TotpBeginOut(BaseModel):
+    secret: str
+    otpauth_uri: str
+    recovery_codes: list[str]
+
+
+class TotpConfirmIn(BaseModel):
+    code: str = Field(min_length=6, max_length=6)
+
+
+class TotpDisableIn(BaseModel):
+    password: str = Field(min_length=1, max_length=256)
+    code: str = Field(min_length=6, max_length=12)
+    is_recovery: bool = False
+
+
+class SecurityStatusOut(BaseModel):
+    totp_enabled: bool
+    totp_enrolled_at: datetime | None
+    recovery_codes_remaining: int
+
+
 class MeOut(BaseModel):
     id: int
     email: EmailStr

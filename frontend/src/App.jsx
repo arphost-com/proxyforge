@@ -5,6 +5,7 @@ import Login from "./pages/Login.jsx";
 import Tenants from "./pages/Tenants.jsx";
 import TenantDetail from "./pages/TenantDetail.jsx";
 import Admins from "./pages/Admins.jsx";
+import Security from "./pages/Security.jsx";
 
 function Brand() {
   return (
@@ -46,6 +47,7 @@ export default function App() {
             {me.is_platform_admin && (
               <Link to="/admins" className="navlink">admins</Link>
             )}
+            <Link to="/security" className="navlink">security</Link>
             <span className="pill role">
               {me.is_platform_admin ? "platform admin" : `tenant · ${me.tenant_slug}`}
             </span>
@@ -83,6 +85,10 @@ export default function App() {
               ? <Admins me={me} />
               : <Navigate to={me ? "/" : "/login"} replace />
           }
+        />
+        <Route
+          path="/security"
+          element={me ? <Security me={me} /> : <Navigate to="/login" replace />}
         />
       </Routes>
     </>

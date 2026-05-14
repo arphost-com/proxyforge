@@ -27,8 +27,17 @@ async function request(method, path, body) {
 export const api = {
   // auth
   login: (email, password) => request("POST", "/api/auth/login", { email, password }),
+  login2fa: (challenge_token, code, is_recovery = false) =>
+    request("POST", "/api/auth/login-2fa", { challenge_token, code, is_recovery }),
   logout: () => request("POST", "/api/auth/logout"),
   me: () => request("GET", "/api/auth/me"),
+
+  // 2fa enrolment
+  totpStatus:  () => request("GET", "/api/auth/2fa/status"),
+  totpBegin:   () => request("POST", "/api/auth/2fa/begin"),
+  totpConfirm: (code) => request("POST", "/api/auth/2fa/confirm", { code }),
+  totpDisable: (password, code, is_recovery = false) =>
+    request("POST", "/api/auth/2fa/disable", { password, code, is_recovery }),
 
   // tenants
   listTenants: () => request("GET", "/api/tenants"),

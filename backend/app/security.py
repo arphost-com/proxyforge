@@ -14,9 +14,11 @@ Two distinct password worlds live here:
 Keep both in this module so password-handling stays in one place.
 """
 
+import secrets
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
+import pyotp
 from jose import JWTError, jwt
 from passlib.context import CryptContext
 
@@ -25,6 +27,7 @@ from .config import settings
 _pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
 ADMIN_TOKEN_TTL = timedelta(hours=12)
+CHALLENGE_TOKEN_TTL = timedelta(minutes=5)
 JWT_ALG = "HS256"
 
 
@@ -58,3 +61,60 @@ def decode_admin_token(token: str) -> dict[str, Any]:
         return jwt.decode(token, settings.jwt_secret, algorithms=[JWT_ALG])
     except JWTError as exc:
         raise ValueError("invalid token") from exc
+
+
+# --- TOTP / 2FA -------------------------------------------------------------
+
+
+def new_totp_secret() -> str:
+    """Fresh base32 TOTP secret. 160 bits per RFC 6238 §5.1 recommendation."""
+    return pyotp.random_base32(length=32)
+
+
+def totp_uri(*, secret: str, account_email: str) -> str:
+    """otpauth:// URI you embed in a QR code for authenticator apps."""
+    return pyotp.TOTP(secret).provisioning_uri(name=account_email, issuer_name="proxyforge")
+
+
+def verify_totp(secret: str, code: str) -> bool:
+    """6-digit TOTP check with a ±1 step (≈30s) drift window."""
+    if not code or not code.isdigit():
+        return False
+    return pyotp.TOTP(secret).verify(code, valid_window=1)
+
+
+def new_recovery_codes(n: int = 10) -> list[str]:
+    """Plaintext recovery codes shown to the user exactly once at enrolment."""
+    return [secrets.token_hex(5) for _ in range(n)]  # e.g. "a1b2c3d4e5"
+
+
+def hash_recovery_code(plaintext: str) -> str:
+    return _pwd_context.hash(plaintext.replace("-", "").strip().lower())
+
+
+def verify_recovery_code(plaintext: str, hashed: str) -> bool:
+    return _pwd_context.verify(plaintext.replace("-", "").strip().lower(), hashed)
+
+
+def issue_challenge_token(*, sub: str) -> str:
+    """Short-lived token issued between step 1 (password OK) and step 2 (TOTP).
+    Carries the admin id and a marker so it can't be used as a real session.
+    """
+    now = datetime.now(timezone.utc)
+    payload = {
+        "sub": sub,
+        "pf2fa": True,
+        "iat": int(now.timestamp()),
+        "exp": int((now + CHALLENGE_TOKEN_TTL).timestamp()),
+    }
+    return jwt.encode(payload, settings.jwt_secret, algorithm=JWT_ALG)
+
+
+def decode_challenge_token(token: str) -> dict[str, Any]:
+    try:
+        payload = jwt.decode(token, settings.jwt_secret, algorithms=[JWT_ALG])
+    except JWTError as exc:
+        raise ValueError("invalid challenge") from exc
+    if not payload.get("pf2fa"):
+        raise ValueError("not a challenge token")
+    return payload

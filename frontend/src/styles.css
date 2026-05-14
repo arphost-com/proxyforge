@@ -591,5 +591,42 @@ td .mono { color: var(--fg-soft); }
 /* tighten focus outline for inline buttons inside tables */
 table button { padding: 0.35rem 0.7rem; font-size: 0.82rem; }
 
+/* --- 2fa enrolment ----------------------------------------------------- */
+
+.qr-frame {
+  display: inline-block;
+  padding: 0.6rem;
+  background: #fff;
+  border-radius: var(--radius);
+  width: max-content;
+  box-shadow: 0 0 0 1px var(--border-strong),
+              0 0 28px -8px var(--accent-glow);
+}
+.qr-frame img { display: block; width: 192px; height: 192px; }
+
+.recovery-box {
+  background: var(--bg-1);
+  border: 1px dashed var(--border-hover);
+  border-radius: var(--radius);
+  padding: 1rem 1.15rem;
+  margin-top: 0.3rem;
+}
+.recovery-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 0.45rem;
+  font-family: var(--font-mono);
+  font-size: 0.95rem;
+}
+.recovery-grid code {
+  background: var(--bg-2);
+  border: 1px solid var(--border);
+  padding: 0.45rem 0.6rem;
+  border-radius: var(--radius-sm);
+  text-align: center;
+  color: var(--teal-strong);
+  letter-spacing: 0.08em;
+}
+
 /* selection */
 ::selection { background: var(--teal); color: #042024; }

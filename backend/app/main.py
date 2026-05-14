@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 from .api import admins, auth, pac, socks_users, system, tenants
 from .config import settings
 from .db import Base, SessionLocal, engine
+from . import migrate
 from .models import AdminUser
 from .security import hash_admin_password
 from .services import proxies
@@ -38,6 +39,7 @@ def create_app() -> FastAPI:
     settings.dante_dir.mkdir(parents=True, exist_ok=True)
 
     Base.metadata.create_all(bind=engine)
+    migrate.run(engine)
 
     with SessionLocal() as session:
         _bootstrap(session)
