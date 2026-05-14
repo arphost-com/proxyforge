@@ -27,7 +27,20 @@ applied with `SIGHUP` while connections stay open.
 - **IP allowlist per user** — comma-separated CIDRs enforced by both
   proxies. Leave blank for any-source.
 - **Roles** — platform admins see everything, tenant admins see only
-  their own tenant.
+  their own tenant. Multiple admins per scope are managed from the UI
+  itself; nobody can lock the install out (self-delete + last-platform-
+  admin-delete are both refused).
+- **Optional TOTP 2FA** — per-admin opt-in, with 10 single-use recovery
+  codes minted at enrolment. Disable requires both password and a
+  fresh code.
+- **Per-user usage stats** — the backend tails squid's access.log,
+  attributes events to proxy users, and rolls up bytes / connection
+  count / last-seen / last source IP. Surfaced on the tenant detail
+  page and on the client portal.
+- **Client self-service portal** — at `/client`, proxy users sign in
+  with their bare username + proxy password and see their own
+  connection info, usage stats, and a rotate-password form. Separate
+  cookie/JWT from the admin session.
 - **State** — SQLite file mounted into `/data`, HMAC-JWT cookie auth
   (`Secure` + `HttpOnly` + `SameSite=Lax`).
 
@@ -184,6 +197,51 @@ new state immediately.
 > (`credentialsttl`). A disabled user is **denied** in seconds (squid's
 > access ACL re-renders and removes their `allow` rule), but the
 > 407→403 transition is a side effect, not a bug.
+
+### 5. Usage stats
+
+The admin tenant page shows live per-user usage — bytes through the
+proxy, connection count, last-seen timestamp, and the last source IP
+that authenticated. Numbers come from the backend's squid access.log
+tailer; the table polls every 5 seconds.
+
+Squid HTTP CONNECT is fully covered today. Dante SOCKS5 traffic is not
+yet attributed to users in the UI (dante's log format needs
+configuration work first) — those connections still show up in dante's
+container logs and at the OS level.
+
+### 6. Admins and 2FA
+
+Topbar links:
+- **admins** (platform admins only) — `/admins`, manage every operator.
+  Platform admins can create more platform admins or tenant-scoped
+  admins; tenant admins can manage admins inside their own tenant only.
+- **security** (every admin) — `/security`, opt in to TOTP. Scan the QR
+  with any authenticator app, confirm with a 6-digit code, then save
+  the 10 recovery codes that are shown **once**. Disabling 2FA requires
+  both the current password and a fresh code (or one recovery code).
+
+> Note: nobody can disable or delete themselves, and proxyforge refuses
+> to delete the last enabled platform admin. The bootstrap admin is the
+> only one created automatically — create at least one more before
+> retiring the bootstrap email.
+
+### 7. The client portal (`/client`)
+
+Proxy users can sign into <https://your-proxy.example.com/client> with
+their bare username + their proxy password — the same credentials they
+use to actually talk to the proxy. There they see:
+
+- Their own connection info (HTTP / SOCKS / PAC URL, with copy buttons).
+- Their own usage so far (bytes, connection count, last activity, last
+  source IP).
+- A rotate-password form. The new password is bcrypt-hashed, written
+  into the shared pwdfile, and SIGHUPed live to both proxies — the user
+  is connected to a new proxy password by the time the page returns.
+
+Cookies and JWTs for the client portal are namespaced separately from
+the admin session, so an operator can hold both at once in the same
+browser.
 
 ---
 
