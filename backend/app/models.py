@@ -70,6 +70,35 @@ class RecoveryCode(Base):
     admin: Mapped[AdminUser] = relationship(back_populates="recovery_codes")
 
 
+class ApiToken(Base):
+    """Bearer token for programmatic /api/* access.
+
+    Issued to an AdminUser; inherits that admin's authz scope (platform
+    vs tenant). The plaintext token is shown to the operator exactly once
+    at creation — we keep only `prefix` (visible identifier) and
+    `secret_hash` (sha256 of the full token).
+    """
+
+    __tablename__ = "api_tokens"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    admin_id: Mapped[int] = mapped_column(
+        ForeignKey("admin_users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    name: Mapped[str] = mapped_column(String(64), nullable=False)
+    prefix: Mapped[str] = mapped_column(String(16), unique=True, nullable=False)
+    secret_hash: Mapped[str] = mapped_column(String(128), nullable=False)
+    enabled: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=_utcnow, nullable=False
+    )
+    last_used_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+
+    admin: Mapped["AdminUser"] = relationship()
+
+
 class SocksUser(Base):
     """A SOCKS-proxy credential. NOT a Linux user."""
 

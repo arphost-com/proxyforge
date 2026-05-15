@@ -1,0 +1,52 @@
+# proxyforge frontend nginx config — rendered by docker-entrypoint.sh.
+# Placeholders (HTTP body, optional SSL server block) are substituted at
+# container start based on PROXYFORGE_SSL_MODE.
+
+worker_processes  auto;
+pid               /var/run/nginx.pid;
+
+events {
+    worker_connections 1024;
+}
+
+http {
+    include       /etc/nginx/mime.types;
+    default_type  application/octet-stream;
+    sendfile      on;
+    keepalive_timeout 65;
+
+    server_tokens off;
+
+    log_format proxyforge '$remote_addr "$request" $status $body_bytes_sent';
+    access_log /dev/stdout proxyforge;
+    error_log  /dev/stderr warn;
+
+    upstream backend {
+        server backend:8000;
+    }
+
+    server {
+        listen 8080 default_server;
+        server_name _;
+
+        add_header X-Content-Type-Options "nosniff" always;
+        add_header X-Frame-Options "DENY" always;
+        add_header Referrer-Policy "same-origin" always;
+
+        location = /healthz {
+            access_log off;
+            return 200 "ok\n";
+        }
+
+        # ACME http-01 challenges land here when certbot uses webroot mode.
+        location ^~ /.well-known/acme-challenge/ {
+            root /var/www/acme;
+            default_type "text/plain";
+            try_files $uri =404;
+        }
+
+        __HTTP_BODY__
+    }
+
+    __SSL_SERVER__
+}

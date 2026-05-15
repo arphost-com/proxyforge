@@ -50,7 +50,7 @@ def _set_session_cookie(response: Response, admin: AdminUser) -> None:
         value=token,
         httponly=True,
         samesite="lax",
-        secure=settings.cookie_secure,
+        secure=settings.cookies_must_be_secure,
         max_age=12 * 60 * 60,
         path="/",
     )

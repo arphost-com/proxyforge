@@ -23,22 +23,25 @@ RUN npm run build
 # ------------- stage 2: serve ----------------------------------------------
 FROM nginx:1.27-alpine
 
-# Run nginx as a non-root user. The official image does this for us already
-# in nginxinc/nginx-unprivileged, but on the regular image we need to fix
-# permissions ourselves.
-RUN addgroup -g 1001 -S proxyforge \
+# perl renders nginx.conf from a template at container start.
+RUN apk add --no-cache perl \
+ && addgroup -g 1001 -S proxyforge \
  && adduser -u 1001 -S proxyforge -G proxyforge \
  && touch /var/run/nginx.pid \
- && chown -R proxyforge:proxyforge /var/cache/nginx /var/run/nginx.pid /etc/nginx/conf.d
+ && mkdir -p /var/www/acme /etc/proxyforge/certs \
+ && chown -R proxyforge:proxyforge \
+      /var/cache/nginx /var/run/nginx.pid /etc/nginx /var/www/acme
 
-COPY --chown=proxyforge:proxyforge nginx.conf /etc/nginx/nginx.conf
+COPY --chown=proxyforge:proxyforge nginx.conf.template   /etc/nginx/nginx.conf.template
+COPY --chown=proxyforge:proxyforge docker-entrypoint.sh  /usr/local/bin/docker-entrypoint.sh
 COPY --chown=proxyforge:proxyforge --from=build /app/dist /usr/share/nginx/html
 
 USER proxyforge
 
-EXPOSE 8080
+EXPOSE 8080 8443
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
     CMD wget --quiet --tries=1 --spider http://127.0.0.1:8080/healthz || exit 1
 
+ENTRYPOINT ["/usr/local/bin/docker-entrypoint.sh"]
 CMD ["nginx", "-g", "daemon off;"]

@@ -15,7 +15,14 @@ class Settings(BaseSettings):
 
     # Set true once a TLS-terminating reverse proxy is in front. Default off
     # so a plain `./start.sh up` on localhost:8088 still works for dev.
+    # When ssl_mode == "enabled" the frontend terminates TLS itself and we
+    # auto-promote this to True (see `cookies_must_be_secure`).
     cookie_secure: bool = False
+
+    # disabled | enabled — mirrors the frontend container's
+    # PROXYFORGE_SSL_MODE knob so the backend knows whether the public-facing
+    # URL is https.
+    ssl_mode: str = "disabled"
 
     data_dir: Path = Path("/data")
     dante_dir: Path = Path("/etc/dante")
@@ -35,6 +42,13 @@ class Settings(BaseSettings):
     # this once you have a stable LAN address or DNS name pointed at the
     # frontend container.
     public_proxy_host: str = ""
+
+    @property
+    def cookies_must_be_secure(self) -> bool:
+        # SSL_MODE=enabled means the frontend container terminates TLS, so
+        # browser-issued cookies travel over HTTPS regardless of what the
+        # operator put in PROXYFORGE_COOKIE_SECURE. Promote silently.
+        return self.cookie_secure or self.ssl_mode == "enabled"
 
     @property
     def db_url(self) -> str:

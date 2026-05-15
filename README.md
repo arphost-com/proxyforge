@@ -126,12 +126,90 @@ Sign in with the bootstrap admin credentials from `.env`.
 | Variable | Purpose |
 |---|---|
 | `PROXYFORGE_HTTP_PORT` | Host port for the admin UI (default `8088`). |
+| `PROXYFORGE_HTTPS_PORT` | Host port for the admin UI over TLS (default `8443`). Only bound when `PROXYFORGE_SSL_MODE=enabled`. |
 | `PROXYFORGE_SOCKS_PORT` | Host port for SOCKS5 (default `1080`). |
 | `PROXYFORGE_SQUID_HTTP_PORT` | Host port for HTTP CONNECT (default `3128`). |
 | `PROXYFORGE_PUBLIC_PROXY_HOST` | Hostname clients should use in the PAC and as the proxy address. If empty, the PAC handler infers it from the inbound `Host` header — fine for LAN testing, set explicitly in production. |
+| `PROXYFORGE_SSL_MODE` | `disabled` (HTTP only) or `enabled` (terminate TLS in the frontend container — see **TLS** below). |
 | `PROXYFORGE_DANTE_EXTERNAL` | Outbound interface name dante binds to (default `eth0`). |
 | `PROXYFORGE_DATA_DIR` (`DATA_FOLDER`) | Host path mounted at `/data` for the SQLite DB. |
-| `PROXYFORGE_COOKIE_SECURE` | Set `true` once you're behind HTTPS so session cookies get the `Secure` flag. |
+| `PROXYFORGE_COOKIE_SECURE` | Set `true` once you're behind HTTPS so session cookies get the `Secure` flag. The built-in TLS mode does this automatically once you flip `PROXYFORGE_SSL_MODE=enabled`. |
+
+---
+
+## TLS
+
+proxyforge ships with a built-in TLS path so you can put HTTPS on the
+admin UI without standing up a separate reverse proxy. Two flavours:
+
+- **Self-signed** — instant, offline. Browsers will warn, fine for
+  internal/LAN use.
+- **Let's Encrypt** — real CA-signed cert. Needs a public DNS name
+  pointing at this host and TCP `80` reachable from the internet for the
+  HTTP-01 challenge.
+
+Either way the certs land in `./certs/{fullchain,privkey}.pem` and are
+mounted read-only into the frontend container. nginx redirects
+`:PROXYFORGE_HTTP_PORT` → `:PROXYFORGE_HTTPS_PORT` once you flip the
+mode on.
+
+### Self-signed
+
+```bash
+./start.sh cert self-signed                     # CN = system hostname
+./start.sh cert self-signed proxy.lan.local     # explicit CN
+# then:
+sed -i 's/^PROXYFORGE_SSL_MODE=.*/PROXYFORGE_SSL_MODE=enabled/' .env
+./start.sh up
+```
+
+The cert is valid for 825 days and lists `localhost` + `127.0.0.1` in
+SANs so curl `-k` to `https://localhost:8443/` works out of the box.
+
+### Let's Encrypt
+
+```bash
+# Optional: dry-run against staging first to make sure DNS + :80 are ok.
+./start.sh cert letsencrypt proxy.example.com you@example.com --staging
+
+# Real issue
+./start.sh cert letsencrypt proxy.example.com you@example.com
+
+# Flip the switch
+sed -i 's/^PROXYFORGE_SSL_MODE=.*/PROXYFORGE_SSL_MODE=enabled/' .env
+echo 'PROXYFORGE_PUBLIC_PROXY_HOST=proxy.example.com' >> .env
+echo 'PROXYFORGE_COOKIE_SECURE=true'                  >> .env
+./start.sh up
+```
+
+The cert command briefly stops the `frontend` container so certbot's
+standalone mode can grab `:80`, then restarts it. Certbot state lives in
+`./certs/letsencrypt/` so renewals find their config.
+
+### Renewals
+
+```bash
+./start.sh cert renew
+```
+
+Stops `frontend`, renews via standalone HTTP-01, copies the refreshed
+chain into `./certs/`, restarts `frontend`, and hot-reloads nginx so
+existing sessions don't drop. Wire to cron:
+
+```cron
+17 3 * * * cd /opt/proxyforge && ./start.sh cert renew >> /var/log/proxyforge-renew.log 2>&1
+```
+
+### Status
+
+```bash
+./start.sh cert status
+# mode:      letsencrypt proxy.example.com
+# subject=   CN = proxy.example.com
+# issuer=    C = US, O = Let's Encrypt, CN = R3
+# notBefore= May 15 12:00:00 2026 GMT
+# notAfter=  Aug 13 12:00:00 2026 GMT
+```
 
 ---
 
@@ -242,6 +320,59 @@ use to actually talk to the proxy. There they see:
 Cookies and JWTs for the client portal are namespaced separately from
 the admin session, so an operator can hold both at once in the same
 browser.
+
+---
+
+## REST API
+
+Every `/api/*` route is reachable with either the session cookie (what
+the web UI uses) or an `Authorization: Bearer <token>` header. Tokens
+are per-admin and inherit the issuing admin's authz scope — a platform
+admin's token can see everything, a tenant admin's token only the
+tenant they own.
+
+### Mint a token
+
+`POST /api/tokens` with `{"name": "ci-runner"}`. The response includes a
+`token` field — `pfk_<prefix>_<secret>` — shown **exactly once**. After
+that, only the prefix and a `sha256` hash are kept server-side, so a
+lost token has to be revoked and reissued, not recovered.
+
+```bash
+# From the UI session cookie, mint a token for curl:
+curl -b cookies.txt -X POST http://localhost:8088/api/tokens \
+  -H 'Content-Type: application/json' \
+  -d '{"name":"ci-runner"}'
+# → {"id":1,"name":"ci-runner","prefix":"3Vk9aZqL",...,"token":"pfk_3Vk9aZqL_..."}
+```
+
+### Use it
+
+```bash
+TOKEN='pfk_3Vk9aZqL_…'
+
+# List tenants
+curl -H "Authorization: Bearer $TOKEN" http://localhost:8088/api/tenants
+
+# Create a SOCKS user
+curl -H "Authorization: Bearer $TOKEN" \
+     -H 'Content-Type: application/json' \
+     -X POST http://localhost:8088/api/tenants/1/users \
+     -d '{"username":"alice","password":"hunter2hunter2"}'
+```
+
+### Manage tokens
+
+```bash
+GET    /api/tokens          # list your own tokens
+POST   /api/tokens          # mint (returns the plaintext once)
+DELETE /api/tokens/{id}     # revoke
+```
+
+OpenAPI / Swagger docs live at `/docs` on the backend (proxied through
+the frontend as `/api/docs` is **not** wired — hit the backend
+container directly during local dev, or expose a temporary route in
+front of it if you need it in prod).
 
 ---
 

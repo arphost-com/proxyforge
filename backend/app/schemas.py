@@ -86,6 +86,29 @@ class AdminUserOut(_ORM):
     created_at: datetime
 
 
+# --- API tokens -------------------------------------------------------------
+
+
+class ApiTokenIn(BaseModel):
+    name: str = Field(min_length=1, max_length=64)
+
+
+class ApiTokenOut(_ORM):
+    id: int
+    name: str
+    prefix: str
+    enabled: bool
+    created_at: datetime
+    last_used_at: datetime | None
+
+
+class ApiTokenCreatedOut(ApiTokenOut):
+    """Returned exactly once at creation. Contains the plaintext token —
+    after the response is sent we only keep its sha256 hash."""
+
+    token: str
+
+
 # --- Tenants ----------------------------------------------------------------
 
 

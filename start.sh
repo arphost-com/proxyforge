@@ -24,5 +24,6 @@ case "$cmd" in
   ps)        docker compose ps "$@" ;;
   build)     docker compose build "$@" ;;
   reload)    docker compose exec backend python -m app.cli reload-proxies ;;
+  cert)      exec ./bin/certs.sh "$@" ;;
   *)         docker compose "$cmd" "$@" ;;
 esac

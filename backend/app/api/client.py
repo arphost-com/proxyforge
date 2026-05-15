@@ -50,7 +50,7 @@ def login(
         value=issue_client_token(sub=str(user.id), tenant_id=user.tenant_id),
         httponly=True,
         samesite="lax",
-        secure=settings.cookie_secure,
+        secure=settings.cookies_must_be_secure,
         max_age=12 * 60 * 60,
         path="/",
     )

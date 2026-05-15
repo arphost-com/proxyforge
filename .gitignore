@@ -5,6 +5,11 @@
 *.pem
 *.key
 
+# TLS material rendered by bin/certs.sh. Keep the directory, drop the
+# contents — .gitkeep is whitelisted.
+certs/*
+!certs/.gitkeep
+
 # Python
 __pycache__/
 *.py[cod]

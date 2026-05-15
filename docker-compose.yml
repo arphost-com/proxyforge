@@ -25,6 +25,7 @@ services:
       PROXYFORGE_BOOTSTRAP_ADMIN_PASSWORD: ${PROXYFORGE_BOOTSTRAP_ADMIN_PASSWORD}
       PROXYFORGE_CORS_ORIGINS: ${PROXYFORGE_CORS_ORIGINS:-}
       PROXYFORGE_COOKIE_SECURE: ${PROXYFORGE_COOKIE_SECURE:-false}
+      PROXYFORGE_SSL_MODE: ${PROXYFORGE_SSL_MODE:-disabled}
       PROXYFORGE_DANTE_INTERNAL: ${PROXYFORGE_DANTE_INTERNAL:-0.0.0.0}
       PROXYFORGE_DANTE_EXTERNAL: ${PROXYFORGE_DANTE_EXTERNAL:-eth0}
       PROXYFORGE_DANTE_LOG_LEVEL: ${PROXYFORGE_DANTE_LOG_LEVEL:-info}
@@ -113,8 +114,19 @@ services:
       context: ./frontend
       dockerfile: Dockerfile
     restart: unless-stopped
+    environment:
+      # disabled = HTTP only on :8080.
+      # enabled  = nginx redirects :8080 → :8443 and terminates TLS using
+      #            certs mounted at /etc/proxyforge/certs/.
+      PROXYFORGE_SSL_MODE: ${PROXYFORGE_SSL_MODE:-disabled}
     ports:
       - "${PROXYFORGE_HTTP_PORT:-8088}:8080"
+      - "${PROXYFORGE_HTTPS_PORT:-8443}:8443"
+    volumes:
+      # Read-only cert mount. Populated by ./start.sh cert <mode>.
+      - ./certs:/etc/proxyforge/certs:ro
+      # Webroot for ACME http-01 challenges during certbot renewals.
+      - acme-challenge:/var/www/acme
     networks:
       - proxyforge
     depends_on:
@@ -131,6 +143,7 @@ services:
 volumes:
   dante-config:
   proxyforge-logs:
+  acme-challenge:
 
 networks:
   proxyforge:
