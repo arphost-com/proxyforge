@@ -7,6 +7,7 @@ import TenantDetail from "./pages/TenantDetail.jsx";
 import Admins from "./pages/Admins.jsx";
 import Security from "./pages/Security.jsx";
 import ClientPortal from "./pages/ClientPortal.jsx";
+import Landing from "./pages/Landing.jsx";
 
 function Brand() {
   return (
@@ -87,7 +88,7 @@ export default function App() {
         />
         <Route
           path="/"
-          element={me ? <Tenants me={me} /> : <Navigate to="/login" replace />}
+          element={me ? <Tenants me={me} /> : <Landing />}
         />
         <Route
           path="/tenants/:tenantId"

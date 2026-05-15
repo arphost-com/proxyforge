@@ -99,10 +99,8 @@ function LoginForm({ onLogin }) {
             {pending ? "Authenticating…" : "Sign in →"}
           </button>
         </form>
-        <div className="row" style={{ justifyContent: "center", paddingTop: "0.25rem" }}>
-          <span className="muted mono" style={{ fontSize: "0.78rem" }}>
-            admins → <a href="/login">/login</a>
-          </span>
+        <div className="login-altlink">
+          Are you an administrator? <a href="/login">Open the dashboard →</a>
         </div>
       </div>
     </div>

@@ -550,6 +550,126 @@ td .mono { color: var(--fg-soft); }
   to   { opacity: 1; transform: translateY(0); }
 }
 
+/* --- landing chooser --------------------------------------------------- */
+
+.landing-card {
+  width: 100%;
+  max-width: 760px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.025), transparent 60%),
+              var(--bg-2);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  padding: 2.4rem 2rem 1.9rem;
+  box-shadow: var(--shadow-glow);
+  animation: rise .55s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+.landing-card .brand-display {
+  font-family: var(--font-mono);
+  font-weight: 700;
+  font-size: 2.1rem;
+  letter-spacing: -0.025em;
+}
+.landing-card .brand-display .forge {
+  background: var(--gradient-text);
+  -webkit-background-clip: text;
+          background-clip: text;
+  color: transparent;
+}
+.landing-card .tagline {
+  font-family: var(--font-mono);
+  font-size: 0.82rem;
+  color: var(--fg-muted);
+  margin-top: 0.4rem;
+  letter-spacing: 0.02em;
+}
+.landing-lead {
+  font-size: 1rem;
+  color: var(--fg-soft);
+  max-width: 56ch;
+  margin: 0;
+}
+
+.landing-doors {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.9rem;
+}
+@media (min-width: 640px) {
+  .landing-doors { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+.door {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  padding: 1.35rem 1.4rem 1.25rem;
+  background: var(--bg-1);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  color: var(--fg);
+  text-decoration: none;
+  position: relative;
+  overflow: hidden;
+  transition: border-color .2s, transform .2s, box-shadow .2s;
+}
+.door::before {
+  content: "";
+  position: absolute;
+  inset: -1px -1px auto -1px;
+  height: 1px;
+  background: var(--gradient);
+  opacity: 0;
+  transition: opacity .2s;
+}
+.door:hover {
+  border-color: var(--border-hover);
+  transform: translateY(-1px);
+  box-shadow: 0 12px 32px -16px var(--accent-glow);
+  color: var(--fg);
+}
+.door:hover::before { opacity: 0.8; }
+
+.door-eyebrow {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  color: var(--teal);
+}
+.door-title {
+  font-size: 1.4rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+.door-body {
+  color: var(--fg-muted);
+  font-size: 0.92rem;
+  flex: 1;
+}
+.door-cta {
+  font-family: var(--font-mono);
+  font-size: 0.86rem;
+  font-weight: 600;
+  background: var(--gradient-text);
+  -webkit-background-clip: text;
+          background-clip: text;
+  color: transparent;
+  letter-spacing: -0.005em;
+  padding-top: 0.35rem;
+}
+
+.login-altlink {
+  text-align: center;
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  color: var(--fg-muted);
+  padding-top: 0.2rem;
+}
+.login-altlink a {
+  color: var(--teal-strong);
+}
+
 /* --- back link --------------------------------------------------------- */
 
 .backlink {

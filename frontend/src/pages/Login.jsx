@@ -127,6 +127,9 @@ export default function Login({ onLogin }) {
         <div className="row" style={{ justifyContent: "center", paddingTop: "0.25rem" }}>
           <span className="pill live"><span className="dot" /> operational</span>
         </div>
+        <div className="login-altlink">
+          Not an admin? <a href="/client/login">Open the client portal →</a>
+        </div>
       </div>
     </div>
   );
