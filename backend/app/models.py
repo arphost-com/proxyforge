@@ -159,6 +159,23 @@ class UserUsage(Base):
     user: Mapped[SocksUser] = relationship(back_populates="usage")
 
 
+class AppSetting(Base):
+    """Operational config the platform admin edits from the UI.
+
+    Each row shadows a single env-default. If a key is absent, the
+    accessor in `services/app_settings.py` falls back to the env value
+    so legacy `.env`-only deployments keep working.
+    """
+
+    __tablename__ = "app_settings"
+
+    key: Mapped[str] = mapped_column(String(64), primary_key=True)
+    value: Mapped[str] = mapped_column(String(4096), nullable=False, default="")
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=_utcnow, onupdate=_utcnow, nullable=False
+    )
+
+
 class LogCursor(Base):
     """Where the tailer left off in a given log file. Persisted so we
     don't double-count after a backend restart."""

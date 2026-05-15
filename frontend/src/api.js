@@ -74,6 +74,13 @@ export const api = {
   systemInfo:        () => request("GET",  "/api/system/info"),
   regenSelfSignedTls: (hostname) =>
     request("POST", "/api/system/tls/self-signed", { hostname }),
+  requestLetsEncrypt: (domain, email, staging) =>
+    request("POST", "/api/system/tls/letsencrypt", { domain, email, staging: !!staging }),
+  renewLetsEncrypt:   () => request("POST", "/api/system/tls/letsencrypt/renew"),
+
+  // settings (key/value)
+  listSettings:  () => request("GET",   "/api/system/settings"),
+  patchSettings: (updates) => request("PATCH", "/api/system/settings", { updates }),
 
   // api tokens
   listTokens:   () => request("GET",    "/api/tokens"),

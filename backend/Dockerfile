@@ -14,8 +14,10 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PIP_DISABLE_PIP_VERSION_CHECK=1
 
 # procps gives us `kill` (SIGHUP); curl is handy in healthchecks.
+# certbot lets the platform admin issue/renew Let's Encrypt certs from
+# the UI using HTTP-01 webroot challenges served by the frontend nginx.
 RUN apt-get update \
- && apt-get install -y --no-install-recommends procps curl \
+ && apt-get install -y --no-install-recommends procps curl certbot \
  && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app

@@ -122,115 +122,6 @@ function ApiTokensCard() {
   );
 }
 
-function TlsCard({ me }) {
-  const [info, setInfo] = useState(null);
-  const [hostname, setHostname] = useState("");
-  const [err, setErr] = useState(null);
-  const [busy, setBusy] = useState(false);
-  const [flash, setFlash] = useState(null);
-
-  async function load() {
-    try {
-      const r = await api.systemInfo();
-      setInfo(r);
-      // Pre-fill with current SAN/public host, or fall back to current URL host.
-      const t = r.tls || {};
-      const current = t.sans ? t.sans.split(",")[0] : (r.public_proxy_host || window.location.hostname);
-      if (!hostname) setHostname(current);
-    } catch (e) { setErr(e.detail || e.message); }
-  }
-  useEffect(() => { load(); /* eslint-disable-next-line */ }, []);
-
-  if (!info) return null;
-  const tls = info.tls || {};
-  const installed = tls.installed === "true";
-  const expiresAt = tls.not_after ? new Date(tls.not_after) : null;
-  const daysLeft = expiresAt ? Math.round((expiresAt - new Date()) / 86400000) : null;
-  const mode = (tls.mode || "").startsWith("letsencrypt") ? "letsencrypt" : "self-signed";
-
-  async function regen(e) {
-    e.preventDefault();
-    if (!hostname.trim()) return;
-    setBusy(true); setErr(null); setFlash(null);
-    try {
-      const r = await api.regenSelfSignedTls(hostname.trim());
-      setInfo({ ...info, tls: r });
-      setFlash("New self-signed cert installed — nginx will pick it up within a second.");
-    } catch (e) { setErr(e.detail || e.message); }
-    finally { setBusy(false); }
-  }
-
-  return (
-    <div className="card hero stack">
-      <div className="row between">
-        <h3>HTTPS / TLS</h3>
-        {installed
-          ? <span className="pill live"><span className="dot" /> {mode}</span>
-          : <span className="pill warn"><span className="dot" /> no cert</span>}
-      </div>
-
-      <div className="muted" style={{ fontSize: "0.9rem" }}>
-        proxyforge generates a self-signed cert on first start so HTTPS works
-        right away on port <code>{8443}</code>. Replace it with a real
-        Let's Encrypt cert when you have a domain.
-      </div>
-
-      {installed && (
-        <table className="data" style={{ fontSize: "0.88rem" }}>
-          <tbody>
-            <tr><td className="muted">subject</td><td><code>{tls.subject}</code></td></tr>
-            <tr><td className="muted">issuer</td><td><code>{tls.issuer}</code></td></tr>
-            <tr><td className="muted">SANs</td><td><code>{tls.sans || "—"}</code></td></tr>
-            <tr>
-              <td className="muted">expires</td>
-              <td>
-                {expiresAt?.toLocaleString()}
-                {daysLeft !== null && (
-                  <span className="muted"> · {daysLeft} days left</span>
-                )}
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      )}
-
-      {me?.is_platform_admin ? (
-        <>
-          <form className="row" onSubmit={regen} style={{ gap: "0.5rem", flexWrap: "wrap" }}>
-            <input
-              placeholder="hostname or IP for the cert (e.g. proxy.example.com)"
-              value={hostname}
-              onChange={(e) => setHostname(e.target.value)}
-              style={{ flex: "1 1 18rem", minWidth: "14rem" }}
-              maxLength={253}
-            />
-            <button type="submit" disabled={busy || !hostname.trim()}>
-              {busy ? "generating…" : "Regenerate self-signed"}
-            </button>
-          </form>
-
-          <div className="muted" style={{ fontSize: "0.82rem", borderTop: "1px solid var(--border)", paddingTop: "0.6rem" }}>
-            <strong>Want a real Let's Encrypt cert?</strong> Point a public
-            DNS name at this host, then on the server run:
-            <pre style={{ marginTop: "0.4rem", overflow: "auto", padding: "0.5rem 0.6rem", background: "var(--bg-2)", borderRadius: "0.4rem" }}>
-{`./start.sh cert letsencrypt your.domain.com you@example.com`}
-            </pre>
-            nginx picks up the new cert within a second — no restart, no
-            dropped sessions. Renewals: <code>./start.sh cert renew</code>.
-          </div>
-        </>
-      ) : (
-        <div className="muted" style={{ fontSize: "0.86rem" }}>
-          Only platform admins can rotate the install certificate.
-        </div>
-      )}
-
-      {flash && <div className="pill live" style={{ alignSelf: "flex-start" }}>{flash}</div>}
-      {err && <div className="error">{err}</div>}
-    </div>
-  );
-}
-
 export default function Security({ me }) {
   const [status, setStatus] = useState(null);
   const [err, setErr] = useState(null);
@@ -421,7 +312,6 @@ export default function Security({ me }) {
       </div>
 
       <ApiTokensCard />
-      <TlsCard me={me} />
     </div>
   );
 }

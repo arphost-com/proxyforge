@@ -54,11 +54,13 @@ def _user_views(session: Session) -> list[_UserView]:
 
 
 def render_config(session: Session) -> str:
+    from . import app_settings as _app_settings
+
     template = _jinja.get_template("danted.conf.j2")
     return template.render(
         internal=settings.dante_internal,
-        external=settings.dante_external,
-        log_level=settings.dante_log_level,
+        external=_app_settings.get_dante_external(session),
+        log_level=_app_settings.get_dante_log_level(session),
         enabled_users=_user_views(session),
     )
 

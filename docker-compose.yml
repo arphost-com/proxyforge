@@ -44,8 +44,11 @@ services:
       - dante-config:/etc/dante
       # Read-only mount for the stats tailer that ingests squid access.log.
       - proxyforge-logs:/var/log/proxyforge:ro
-      # RW so the TLS service can regenerate self-signed certs from the UI.
+      # RW so the TLS service can regenerate self-signed certs and run
+      # certbot for Let's Encrypt directly from the UI.
       - ./certs:/etc/proxyforge/certs
+      # Webroot shared with frontend for ACME http-01 challenges.
+      - acme-challenge:/var/www/acme
     healthcheck:
       test:
         ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/healthz', timeout=3).status==200 else 1)"]
@@ -128,6 +131,11 @@ services:
     ports:
       - "${PROXYFORGE_HTTP_PORT:-8088}:8080"
       - "${PROXYFORGE_HTTPS_PORT:-8443}:8443"
+      # ACME http-01 challenge listener. Let's Encrypt always hits :80, so
+      # this needs to be free on the host (or remapped) for issue/renew
+      # from the UI. If port 80 is already taken on this host, change it
+      # — UI issuance will fail until you do.
+      - "${PROXYFORGE_ACME_PORT:-80}:8080"
     volumes:
       # RW so the entrypoint can bootstrap a self-signed cert on first
       # boot. Backend writes here too when an admin regenerates from the UI.

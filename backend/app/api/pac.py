@@ -6,9 +6,14 @@ the SOCKS5 instance as a fallback for the few clients (older curl, ssh) that
 prefer SOCKS. The auth challenge happens at the proxy itself, not in the PAC.
 """
 
-from fastapi import APIRouter, Request, Response
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, Request, Response
+from sqlalchemy.orm import Session
 
 from ..config import settings
+from ..deps import db
+from ..services import app_settings
 
 router = APIRouter(prefix="/pac", tags=["pac"])
 
@@ -34,9 +39,10 @@ function FindProxyForURL(url, host) {{
 """
 
 
-def _proxy_host(request: Request) -> str:
-    if settings.public_proxy_host:
-        return settings.public_proxy_host
+def _proxy_host(request: Request, session: Session) -> str:
+    configured = app_settings.get_public_proxy_host(session)
+    if configured:
+        return configured
     # Fall back to the inbound host header (minus any port). Works for the
     # common case where the user pastes `http://<docker02>:8088/pac/...` into
     # their browser — the PAC will then point right back at the same host.
@@ -45,9 +51,12 @@ def _proxy_host(request: Request) -> str:
 
 
 @router.get("/proxy.pac")
-def proxy_pac(request: Request) -> Response:
+def proxy_pac(
+    request: Request,
+    session: Annotated[Session, Depends(db)],
+) -> Response:
     body = _PAC_TEMPLATE.format(
-        proxy_host=_proxy_host(request),
+        proxy_host=_proxy_host(request, session),
         http_port=settings.squid_http_port,
         socks_port=1080,
     )

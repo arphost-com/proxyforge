@@ -6,6 +6,7 @@ import Tenants from "./pages/Tenants.jsx";
 import TenantDetail from "./pages/TenantDetail.jsx";
 import Admins from "./pages/Admins.jsx";
 import Security from "./pages/Security.jsx";
+import Settings from "./pages/Settings.jsx";
 import ClientPortal from "./pages/ClientPortal.jsx";
 import Landing from "./pages/Landing.jsx";
 
@@ -61,7 +62,10 @@ export default function App() {
           <Brand />
           <div className="userbox">
             {me.is_platform_admin && (
-              <Link to="/admins" className="navlink">admins</Link>
+              <>
+                <Link to="/admins" className="navlink">admins</Link>
+                <Link to="/settings" className="navlink">settings</Link>
+              </>
             )}
             <Link to="/security" className="navlink">security</Link>
             <span className="pill role">
@@ -105,6 +109,14 @@ export default function App() {
         <Route
           path="/security"
           element={me ? <Security me={me} /> : <Navigate to="/login" replace />}
+        />
+        <Route
+          path="/settings"
+          element={
+            me && me.is_platform_admin
+              ? <Settings />
+              : <Navigate to={me ? "/" : "/login"} replace />
+          }
         />
       </Routes>
     </>
