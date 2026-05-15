@@ -1,17 +1,63 @@
 #!/bin/sh
-# Render /etc/nginx/nginx.conf from nginx.conf.template based on
-# PROXYFORGE_SSL_MODE (disabled|enabled). When enabled, expects
-# /etc/proxyforge/certs/{fullchain,privkey}.pem to exist (mounted from
-# the host's ./certs/).
+# proxyforge frontend entrypoint.
+#
+# What this does, in order:
+#   1. If no TLS cert is in /etc/proxyforge/certs/, generate a self-signed
+#      one so HTTPS just works on first boot (no .env editing required).
+#   2. Render /etc/nginx/nginx.conf from the template with both an HTTP
+#      server (PROXYFORGE_HTTP_PORT) and an HTTPS server (PROXYFORGE_HTTPS_PORT).
+#      HTTP does NOT redirect to HTTPS unless PROXYFORGE_TLS_REDIRECT=1.
+#   3. Start a background watcher that runs `nginx -s reload` whenever the
+#      cert files change — lets the backend swap certs in without a restart.
+#   4. exec nginx in the foreground.
 set -eu
 
+CERT_DIR=/etc/proxyforge/certs
+FULLCHAIN="${CERT_DIR}/fullchain.pem"
+PRIVKEY="${CERT_DIR}/privkey.pem"
 TEMPLATE=/etc/nginx/nginx.conf.template
 OUT=/etc/nginx/nginx.conf
-CERT_DIR=/etc/proxyforge/certs
-MODE="${PROXYFORGE_SSL_MODE:-disabled}"
+REDIRECT="${PROXYFORGE_TLS_REDIRECT:-0}"
 
-# Shared "app" location body — what the SPA + API proxy block looks like.
-# Reused by the plain-HTTP server and the HTTPS server.
+mkdir -p /var/www/acme "${CERT_DIR}"
+
+# ---------- 1. bootstrap self-signed if missing -----------------------------
+if [ ! -s "${FULLCHAIN}" ] || [ ! -s "${PRIVKEY}" ]; then
+  HOSTNAME="${PROXYFORGE_PUBLIC_PROXY_HOST:-$(hostname -f 2>/dev/null || hostname)}"
+  echo "[entrypoint] no TLS cert found — generating self-signed for CN=${HOSTNAME}"
+  cat > /tmp/openssl.cnf <<EOF
+[req]
+default_bits       = 2048
+prompt             = no
+default_md         = sha256
+distinguished_name = dn
+req_extensions     = req_ext
+
+[dn]
+CN = ${HOSTNAME}
+O  = proxyforge (self-signed)
+
+[req_ext]
+subjectAltName   = @alt_names
+keyUsage         = critical, digitalSignature, keyEncipherment
+extendedKeyUsage = serverAuth
+
+[alt_names]
+DNS.1 = ${HOSTNAME}
+DNS.2 = localhost
+IP.1  = 127.0.0.1
+EOF
+  openssl req -x509 -nodes -newkey rsa:2048 -days 825 \
+    -keyout "${PRIVKEY}" \
+    -out    "${FULLCHAIN}" \
+    -config /tmp/openssl.cnf \
+    -extensions req_ext 2>/dev/null
+  chmod 0644 "${FULLCHAIN}"
+  chmod 0600 "${PRIVKEY}"
+  printf 'self-signed %s\n' "${HOSTNAME}" > "${CERT_DIR}/.mode" 2>/dev/null || true
+fi
+
+# ---------- 2. render nginx.conf -------------------------------------------
 APP_BODY=$(cat <<'EOF'
 location /api/ {
     proxy_pass         http://backend;
@@ -38,24 +84,20 @@ location / {
 EOF
 )
 
-REDIRECT_BODY='location / { return 301 https://$host$request_uri; }'
+if [ "${REDIRECT}" = "1" ]; then
+  HTTP_BODY='location / { return 301 https://$host$request_uri; }'
+else
+  HTTP_BODY="${APP_BODY}"
+fi
 
-if [ "${MODE}" = "enabled" ]; then
-  if [ ! -s "${CERT_DIR}/fullchain.pem" ] || [ ! -s "${CERT_DIR}/privkey.pem" ]; then
-    echo "PROXYFORGE_SSL_MODE=enabled but no cert at ${CERT_DIR}/." >&2
-    echo "Run ./start.sh cert self-signed [hostname]  OR" >&2
-    echo "    ./start.sh cert letsencrypt <domain> <email>" >&2
-    exit 1
-  fi
-
-  SSL_SERVER=$(cat <<EOF
+SSL_SERVER=$(cat <<EOF
 server {
     listen 8443 ssl;
     http2  on;
     server_name _;
 
-    ssl_certificate     ${CERT_DIR}/fullchain.pem;
-    ssl_certificate_key ${CERT_DIR}/privkey.pem;
+    ssl_certificate     ${FULLCHAIN};
+    ssl_certificate_key ${PRIVKEY};
     ssl_protocols       TLSv1.2 TLSv1.3;
     ssl_ciphers         HIGH:!aNULL:!MD5;
     ssl_session_cache   shared:SSL:10m;
@@ -75,24 +117,29 @@ ${APP_BODY}
 }
 EOF
 )
-  HTTP_BODY="${REDIRECT_BODY}"
-else
-  SSL_SERVER=""
-  HTTP_BODY="${APP_BODY}"
-fi
 
-# Substitute. We pipe through three perl invocations to keep multiline
-# replacement readable and avoid sed escaping nightmares.
-export APP_BODY SSL_SERVER HTTP_BODY
+export HTTP_BODY SSL_SERVER
 perl -0777 -pe '
   s|__HTTP_BODY__|$ENV{HTTP_BODY}|g;
   s|__SSL_SERVER__|$ENV{SSL_SERVER}|g;
 ' "${TEMPLATE}" > "${OUT}"
 
-# Make sure the acme webroot exists even when unused so nginx -t passes.
-mkdir -p /var/www/acme
-
-echo "[entrypoint] PROXYFORGE_SSL_MODE=${MODE}"
+echo "[entrypoint] redirect_http_to_https=${REDIRECT}"
 nginx -t
 
+# ---------- 3. background cert-change watcher ------------------------------
+# Reload nginx whenever the backend (or the operator) replaces the cert.
+# inotifywait is in inotify-tools; we install it in the Dockerfile.
+(
+  # Wait briefly so nginx has a master pid before our first reload signal.
+  while ! pgrep -x nginx >/dev/null 2>&1; do sleep 0.5; done
+  while inotifywait -qq -e close_write -e moved_to -e create "${CERT_DIR}"; do
+    if [ -s "${FULLCHAIN}" ] && [ -s "${PRIVKEY}" ]; then
+      echo "[cert-watch] cert files changed — reloading nginx"
+      nginx -s reload 2>/dev/null || true
+    fi
+  done
+) &
+
+# ---------- 4. exec nginx in foreground ------------------------------------
 exec "$@"

@@ -23,14 +23,16 @@ RUN npm run build
 # ------------- stage 2: serve ----------------------------------------------
 FROM nginx:1.27-alpine
 
-# perl renders nginx.conf from a template at container start.
-RUN apk add --no-cache perl \
+# perl renders nginx.conf, openssl bootstraps a self-signed cert on first
+# boot, inotify-tools watches the cert dir so nginx auto-reloads when the
+# backend (or operator) replaces the cert.
+RUN apk add --no-cache perl openssl inotify-tools \
  && addgroup -g 1001 -S proxyforge \
  && adduser -u 1001 -S proxyforge -G proxyforge \
  && touch /var/run/nginx.pid \
  && mkdir -p /var/www/acme /etc/proxyforge/certs \
  && chown -R proxyforge:proxyforge \
-      /var/cache/nginx /var/run/nginx.pid /etc/nginx /var/www/acme
+      /var/cache/nginx /var/run/nginx.pid /etc/nginx /var/www/acme /etc/proxyforge/certs
 
 COPY --chown=proxyforge:proxyforge nginx.conf.template   /etc/nginx/nginx.conf.template
 COPY --chown=proxyforge:proxyforge docker-entrypoint.sh  /usr/local/bin/docker-entrypoint.sh

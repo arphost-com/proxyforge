@@ -70,5 +70,13 @@ export const api = {
   deleteAdmin: (id) => request("DELETE", `/api/admins/${id}`),
 
   // system
-  reloadProxies: () => request("POST", "/api/system/reload-proxies"),
+  reloadProxies:     () => request("POST", "/api/system/reload-proxies"),
+  systemInfo:        () => request("GET",  "/api/system/info"),
+  regenSelfSignedTls: (hostname) =>
+    request("POST", "/api/system/tls/self-signed", { hostname }),
+
+  // api tokens
+  listTokens:   () => request("GET",    "/api/tokens"),
+  createToken:  (name) => request("POST", "/api/tokens", { name }),
+  revokeToken:  (id) => request("DELETE", `/api/tokens/${id}`),
 };
