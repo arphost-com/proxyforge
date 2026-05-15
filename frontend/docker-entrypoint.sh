@@ -51,7 +51,7 @@ EOF
     -keyout "${PRIVKEY}" \
     -out    "${FULLCHAIN}" \
     -config /tmp/openssl.cnf \
-    -extensions req_ext 2>/dev/null
+    -extensions req_ext
   chmod 0644 "${FULLCHAIN}"
   chmod 0600 "${PRIVKEY}"
   printf 'self-signed %s\n' "${HOSTNAME}" > "${CERT_DIR}/.mode" 2>/dev/null || true
