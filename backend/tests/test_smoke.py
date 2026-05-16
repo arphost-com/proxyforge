@@ -60,8 +60,9 @@ def test_create_tenant_and_user_renders_pwdfile() -> None:
     pwdfile = Path(settings.dante_dir) / "pwdfile"
     assert pwdfile.exists()
     text = pwdfile.read_text()
-    assert text.startswith("acme__alice:")
+    # Usernames are globally unique now (no <tenant>__<user> namespacing).
+    assert text.startswith("alice:")
 
     conf = Path(settings.dante_dir) / "danted.conf"
     assert conf.exists()
-    assert "acme__alice" in conf.read_text()
+    assert "alice" in conf.read_text()

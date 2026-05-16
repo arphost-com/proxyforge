@@ -31,10 +31,13 @@ frontend_tests:
   image: $NODE_IMAGE
   before_script:
     - cd frontend
-    - npm ci
+    # No lockfile committed yet — `npm install` regenerates one each run.
+    # Replace with `npm ci` once a lockfile is in the repo.
+    - npm install --no-audit --no-fund
   script:
-    - npm run lint --if-present
-    - npm test --if-present
+    # No lint/test setup yet; verifying the production build catches
+    # the most common breakage (bad import, broken JSX, etc.).
+    - npm run build
   rules:
     - changes:
         - frontend/**/*
@@ -77,5 +80,14 @@ publish_dante:
     - docker build -t "$CI_REGISTRY_IMAGE/dante:$CI_COMMIT_SHORT_SHA" -t "$CI_REGISTRY_IMAGE/dante:latest" dante
     - docker push "$CI_REGISTRY_IMAGE/dante:$CI_COMMIT_SHORT_SHA"
     - docker push "$CI_REGISTRY_IMAGE/dante:latest"
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+
+publish_squid:
+  <<: *docker_publish
+  script:
+    - docker build -t "$CI_REGISTRY_IMAGE/squid:$CI_COMMIT_SHORT_SHA" -t "$CI_REGISTRY_IMAGE/squid:latest" squid
+    - docker push "$CI_REGISTRY_IMAGE/squid:$CI_COMMIT_SHORT_SHA"
+    - docker push "$CI_REGISTRY_IMAGE/squid:latest"
   rules:
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
