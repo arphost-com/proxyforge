@@ -1,0 +1,15 @@
+# Semgrep configuration — see README "Security scan suppressions".
+#
+# Two things in here:
+#   1. paths.exclude — drop the noisy test tree and vendor dirs.
+#   2. (optional) place to register custom sanitizers in the future.
+
+rules: []
+
+paths:
+  exclude:
+    - "backend/tests/**"
+    - "backend/.venv/**"
+    - "backend/__pycache__/**"
+    - "frontend/node_modules/**"
+    - "frontend/dist/**"

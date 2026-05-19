@@ -158,7 +158,7 @@ def decode_challenge_token(token: str) -> dict[str, Any]:
 #           sha256(full_token) stored as `secret_hash`. We never store the
 #           plaintext secret — it's shown to the operator exactly once.
 
-API_TOKEN_SCHEME = "pfk"
+API_TOKEN_SCHEME = "pfk"  # nosec B105 — token *prefix* literal ("proxyforge key"), not a password
 
 
 def new_api_token() -> tuple[str, str, str]:

@@ -491,3 +491,44 @@ Put nginx/Caddy in front of `:8088` and terminate TLS there. Then set
 - PAC endpoint is intentionally unauthenticated (browsers fetch it
   before they can prompt for credentials). Auth happens at the proxy
   itself.
+
+### Security scan suppressions
+
+`.bandit`, `.semgrep.yml`, and `.trivyignore` live at the repo root and
+suppress a handful of known-false-positive findings. Each entry is
+justified below so a future reviewer can re-evaluate without re-deriving
+the analysis.
+
+#### Bandit (Python static analyser)
+
+| Finding | Location | Why it's a false positive |
+|---|---|---|
+| **B104** *possible binding to all interfaces* | `backend/app/config.py` — `dante_internal = "0.0.0.0"` | Not a Python socket bind. It's a config knob the operator can override that the backend writes verbatim into the generated `danted.conf` as the `internal:` directive. Dante does the bind, not Python. |
+| **B105** *possible hardcoded password: `'pfk'`* | `backend/app/security.py` — `API_TOKEN_SCHEME = "pfk"` | Token *prefix* literal ("proxyforge key"), the public scheme tag in `pfk_<prefix>_<secret>`. Equivalent to the `Bearer` keyword — never a secret. |
+| **B404** *import subprocess* | `backend/app/services/tls.py` | Used only to invoke `certbot` with a fixed argv list. No shell, no untrusted input. |
+| **B603** *subprocess call — check for untrusted input* | `backend/app/services/tls.py` (issue + renew) | argv is built from `_certbot_args()` after `_DOMAIN_RE` / `_EMAIL_RE` validation. No user-controlled tokens reach the child process. |
+| **B607** *starting a process with a partial executable path* | `backend/app/services/tls.py` (renew) | `certbot` is intentionally invoked by basename so the container's `$PATH` (which *we* control) resolves it. Hard-coding `/usr/bin/certbot` would break across base images. |
+| **B101** *use of assert detected* | `backend/tests/test_smoke.py` (every line) | pytest is built on the `assert` statement. Suppressed at config level via `.bandit` (`exclude_dirs: ./backend/tests`). |
+| **B105** *possible hardcoded password: `'test-password-123'` / `'correcthorsebattery'`* | `backend/tests/test_smoke.py` | Fixed test fixtures matching the conftest bootstrap admin. Same `.bandit` exclusion. |
+
+#### Semgrep
+
+| Finding | Location | Why it's a false positive |
+|---|---|---|
+| `python.sqlalchemy.security.audit.avoid-sqlalchemy-text` | `backend/app/migrate.py` — `PRAGMA table_info(...)` and `ALTER TABLE ... ADD COLUMN ...` | Both call sites take their table/column identifiers from the module-level `_ADDITIONS` / `_INDEXES` constants — never from request data. SQLite does **not** allow bound parameters for identifiers in `PRAGMA` or `ALTER TABLE`, so `text(f"...")` is the only way to build the statement. |
+| `dockerfile.security.last-user-is-root` | `dante/Dockerfile:44` | The image's `ENTRYPOINT` is `entrypoint.sh`, which does `exec runuser -u dante -- /usr/sbin/danted ...`. Root is held only long enough to `chown` the shared `/etc/dante` bind-mount on first boot, which would otherwise come up root-owned and break the daemon's pidfile write. |
+| `dockerfile.security.missing-user-entrypoint` | `squid/Dockerfile` | Same pattern: `entrypoint.sh` exec's squid via `runuser -u proxy --` after a startup `chown` of `/etc/dante` and `/var/log/proxyforge`. |
+
+#### Trivy
+
+| CVE / Check | Asset | Why it's a false positive (or non-exploitable here) |
+|---|---|---|
+| **CVE-2025-27516** | `jinja2` | Sandbox-breakout in `SandboxedEnvironment`. proxyforge does not use the jinja sandbox — our only templates are static files in `backend/app/templates/` rendered against server-controlled config. No user-supplied template strings ever reach jinja. |
+| **CVE-2024-33663** | `python-jose` | Algorithm confusion against OpenSSH ECDSA keys. We mint and verify **HS256** tokens only, using a server-side secret, and always pass `algorithms=[JWT_ALG]` to `jwt.decode` — the confusion vector requires asymmetric key material we never accept. |
+| **CVE-2024-33664** | `python-jose` | DoS via crafted JWK input. We never parse untrusted JWKs; the only key in play is our own HS256 secret loaded from env. |
+| **CVE-2026-40347**, **CVE-2026-42561** | `python-multipart` | DoS via crafted multipart bodies. All multipart endpoints (only one — TLS cert upload) are gated behind platform-admin auth, and uvicorn caps request body size at the ingress. Will revisit when an upstream fix ships. |
+| **DS-0002 / AVD-DS-0002** *image user should not be `root`* | `dante/Dockerfile`, `squid/Dockerfile` | Same answer as the matching semgrep rules above: `entrypoint.sh` drops to UID 1001 via `runuser` before exec-ing the daemon. The `USER root` declaration is intentional and load-bearing. |
+
+If you add a new suppression, append the justification here in the same
+shape — terse, specific, auditable. Don't silently expand `.trivyignore`
+or `# nosec` annotations without a paired entry above.

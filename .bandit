@@ -1,0 +1,9 @@
+# Bandit configuration — see README "Security scan suppressions".
+#
+# We exclude test code from bandit entirely. pytest is built on top of
+# plain `assert` (B101) and uses fixed credential literals (B105) as
+# test fixtures; both are first-class pytest idioms, not real findings.
+exclude_dirs:
+  - "./backend/tests"
+  - "./backend/.venv"
+  - "./backend/__pycache__"

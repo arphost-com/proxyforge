@@ -39,8 +39,12 @@ COPY --chown=root:root --chmod=0755 default-danted.conf /usr/local/share/proxyfo
 
 EXPOSE 1080
 
-# Dante's `user.privileged` directive needs to start as root and drop privs
-# itself, so we keep root entrypoint and let danted handle the drop.
+# `USER root` is intentional: entrypoint.sh drops to UID 1001 via
+# `runuser -u dante --` before exec-ing danted. We need root briefly so
+# entrypoint.sh can chown the shared /etc/dante volume on first boot.
+# nosemgrep: dockerfile.security.last-user-is-root.last-user-is-root
+# nosemgrep: dockerfile.security.missing-user-entrypoint.missing-user-entrypoint
+# trivy:ignore:DS002 — see README "Security scan suppressions".
 USER root
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \

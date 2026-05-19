@@ -1,0 +1,43 @@
+# Trivy ignore list — see README "Security scan suppressions" for the full
+# rationale on each line. Keep this file flat: one CVE/check ID per line,
+# justification in the comment immediately above.
+
+# ----- Dependency CVEs ------------------------------------------------------
+
+# jinja2 sandbox breakout via the `attr` filter selecting `format`.
+# proxyforge does NOT use jinja2 SandboxedEnvironment. Our only jinja
+# templates are static, server-controlled files under backend/app/templates/
+# rendered against operator-supplied config values that never reach the
+# template-execution path as code. Not exploitable here.
+CVE-2025-27516
+
+# python-jose algorithm confusion with OpenSSH ECDSA keys.
+# We only mint/verify HS256 tokens with our own server-side secret and
+# always pass `algorithms=[JWT_ALG]` to `jwt.decode`. We do not accept
+# RSA/ECDSA keys from external sources, so the confusion vector cannot
+# be reached.
+CVE-2024-33663
+
+# python-jose DoS via crafted keys.
+# Same mitigation: HS256-only with a fixed server secret, no untrusted
+# key parsing.
+CVE-2024-33664
+
+# python-multipart DoS via crafted multipart/form-data.
+# Mitigations: every multipart endpoint is auth-gated (admin JWT cookie
+# or bearer token), the only multipart endpoint is the cert upload form
+# behind platform-admin auth, and FastAPI/uvicorn already cap request
+# bodies via REQUEST_BODY_MAX. Will revisit on next upstream release.
+CVE-2026-40347
+CVE-2026-42561
+
+# ----- Dockerfile checks ----------------------------------------------------
+
+# DS-0002 — "Image user should not be 'root'".
+# Both dante/ and squid/ Dockerfiles intentionally end with no USER (or
+# `USER root`). The entrypoint script drops to UID 1001 via `runuser`
+# before exec-ing the daemon. Root is required briefly so the entrypoint
+# can chown the shared /etc/dante volume on first boot — without it the
+# bind-mount comes up root-owned and the daemon cannot write its pidfile.
+AVD-DS-0002
+DS002

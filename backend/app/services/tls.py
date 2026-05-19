@@ -17,7 +17,7 @@ import ipaddress
 import os
 import re
 import shutil
-import subprocess
+import subprocess  # nosec B404 — only used to invoke certbot with a fixed argv built from validated inputs
 from pathlib import Path
 
 from cryptography import x509
@@ -224,7 +224,10 @@ def request_letsencrypt(domain: str, email: str, staging: bool = False) -> dict[
     (LE_STATE / "lib").mkdir(parents=True, exist_ok=True)
     (LE_STATE / "log").mkdir(parents=True, exist_ok=True)
 
-    proc = subprocess.run(
+    # nosec B603 — argv is built by _certbot_args() from inputs already
+    # validated against _DOMAIN_RE / _EMAIL_RE above; no shell, no untrusted
+    # tokens reach the child process.
+    proc = subprocess.run(  # nosec B603
         _certbot_args(domain, email, staging),
         capture_output=True,
         text=True,
@@ -249,7 +252,10 @@ def renew_letsencrypt() -> dict[str, str]:
     if not (LE_STATE / "etc").is_dir():
         raise RuntimeError("no Let's Encrypt state — issue a cert first")
 
-    proc = subprocess.run(
+    # nosec B603, B607 — fixed argv, no user input. `certbot` is intentionally
+    # invoked by basename so the image's $PATH (which we control) wins; using
+    # an absolute path would break across distros/base images.
+    proc = subprocess.run(  # nosec B603,B607
         [
             "certbot", "renew",
             "--webroot",

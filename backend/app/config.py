@@ -28,7 +28,10 @@ class Settings(BaseSettings):
     dante_dir: Path = Path("/etc/dante")
     dante_pidfile: Path = Path("/etc/dante/danted.pid")
 
-    dante_internal: str = "0.0.0.0"
+    # Not a socket bind — this is a config knob the operator copies into the
+    # generated danted.conf as `internal: <addr>`. Dante itself does the bind.
+    # See README "Security scan suppressions" for the bandit B104 justification.
+    dante_internal: str = "0.0.0.0"  # nosec B104
     dante_external: str = "eth0"
     dante_log_level: str = "info"
 

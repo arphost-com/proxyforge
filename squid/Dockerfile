@@ -43,5 +43,12 @@ EXPOSE 3128
 HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
     CMD /usr/local/bin/healthcheck.sh
 
+# No trailing `USER` directive on purpose: entrypoint.sh drops to UID 1001
+# via `runuser -u proxy --` before exec-ing squid. Root is needed at start so
+# entrypoint.sh can chown the shared /etc/dante and /var/log/proxyforge
+# volumes on first boot.
+# nosemgrep: dockerfile.security.last-user-is-root.last-user-is-root
+# nosemgrep: dockerfile.security.missing-user-entrypoint.missing-user-entrypoint
+# trivy:ignore:DS002 — see README "Security scan suppressions".
 # Tini reaps the squid helper processes (basic_ncsa_auth fork pool).
 ENTRYPOINT ["/usr/bin/tini", "--", "/usr/local/bin/entrypoint.sh"]

@@ -33,7 +33,11 @@ _INDEXES: list[tuple[str, str]] = [
 
 def _columns(engine: Engine, table: str) -> set[str]:
     with engine.begin() as conn:
-        rows = conn.execute(text(f"PRAGMA table_info({table})")).fetchall()
+        # nosemgrep: python.sqlalchemy.security.audit.avoid-sqlalchemy-text.avoid-sqlalchemy-text
+        # `table` is always a literal from the _ADDITIONS module-level constant
+        # below — never user input. SQLite's PRAGMA does not accept bound
+        # parameters for the table name, so f-string is the only option.
+        rows = conn.execute(text(f"PRAGMA table_info({table})")).fetchall()  # nosec B608
     return {r[1] for r in rows}
 
 
@@ -43,7 +47,10 @@ def run(engine: Engine) -> None:
             continue
         log.warning("migration: adding %s.%s", table, column)
         with engine.begin() as conn:
-            conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {ddl}"))
+            # nosemgrep: python.sqlalchemy.security.audit.avoid-sqlalchemy-text.avoid-sqlalchemy-text
+            # `table` / `ddl` come from the static _ADDITIONS list above. SQLite
+            # ALTER TABLE does not accept bound parameters for identifiers.
+            conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {ddl}"))  # nosec B608
 
     for name, ddl in _INDEXES:
         log.info("migration: ensuring index %s", name)
