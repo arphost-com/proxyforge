@@ -12,8 +12,6 @@ stages:
 variables:
   PYTHON_IMAGE: "${CI_DEPENDENCY_PROXY_GROUP_IMAGE_PREFIX}/python:3.13-slim"
   NODE_IMAGE:   "${CI_DEPENDENCY_PROXY_GROUP_IMAGE_PREFIX}/node:22-slim"
-  DOCKER_IMAGE: "${CI_DEPENDENCY_PROXY_GROUP_IMAGE_PREFIX}/docker:27-cli"
-  DIND_IMAGE:   "${CI_DEPENDENCY_PROXY_GROUP_IMAGE_PREFIX}/docker:27-dind"
 
 backend_tests:
   stage: test
@@ -52,15 +50,12 @@ frontend_tests:
 
 .docker_publish_template: &docker_publish
   stage: publish
-  image: $DOCKER_IMAGE
-  services:
-    - name: $DIND_IMAGE
-      command:
-        - "--insecure-registry=10.10.10.96:8929"
-        - "--insecure-registry=10.10.10.96:5050"
-  variables:
-    DOCKER_TLS_CERTDIR: ""
-    DOCKER_HOST: tcp://docker:2375
+  # Route to the docker02 shell runner. Its host docker daemon has the local
+  # GitLab registry configured as insecure, so no dind service is needed —
+  # `docker build`/`push` runs directly against the host daemon. Same pattern
+  # as arpvpnpro.
+  tags:
+    - docker02
   before_script:
     - echo "$CI_REGISTRY_PASSWORD" | docker login -u "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
 
