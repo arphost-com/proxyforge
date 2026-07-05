@@ -101,11 +101,17 @@ def update_admin(
     # Disabling yourself is a foot-gun; block it.
     if body.enabled is False and target.id == actor.id:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "cannot disable yourself")
+    if body.email is not None:
+        target.email = body.email.lower()
     if body.password is not None:
         target.password_hash = hash_admin_password(body.password)
     if body.enabled is not None:
         target.enabled = body.enabled
-    session.commit()
+    try:
+        session.commit()
+    except IntegrityError as exc:
+        session.rollback()
+        raise HTTPException(status.HTTP_409_CONFLICT, "an admin with this email already exists") from exc
     session.refresh(target)
     return target
 

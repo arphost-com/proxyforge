@@ -100,7 +100,7 @@ cd proxyforge
 cp .env.example .env
 $EDITOR .env
 #   - PROXYFORGE_JWT_SECRET=<openssl rand -hex 32>
-#   - PROXYFORGE_BOOTSTRAP_ADMIN_EMAIL=you@example.com
+#   - PROXYFORGE_BOOTSTRAP_ADMIN_EMAIL=admin@example.com  # default; rename in UI
 #   - PROXYFORGE_BOOTSTRAP_ADMIN_PASSWORD=<a real password>
 #   - PROXYFORGE_PUBLIC_PROXY_HOST=proxy.example.com   # optional, see below
 #   - PROXYFORGE_COOKIE_SECURE=true                    # set true behind HTTPS
@@ -111,6 +111,11 @@ $EDITOR .env
 
 That's it. The four containers come up, the backend seeds the bootstrap
 admin into SQLite, and the proxies pick up an empty config and listen.
+
+The default bootstrap admin is `admin@example.com`. After first sign-in,
+open **Security** in the topbar to rename it and rotate the password
+(see [Your account](#your-account) below) — the `.env` values are only
+used on first boot to seed the DB.
 
 | Service | Default URL |
 |---------|-------------|
@@ -294,10 +299,27 @@ Topbar links:
 - **admins** (platform admins only) — `/admins`, manage every operator.
   Platform admins can create more platform admins or tenant-scoped
   admins; tenant admins can manage admins inside their own tenant only.
-- **security** (every admin) — `/security`, opt in to TOTP. Scan the QR
-  with any authenticator app, confirm with a 6-digit code, then save
-  the 10 recovery codes that are shown **once**. Disabling 2FA requires
-  both the current password and a fresh code (or one recovery code).
+  Every row has `Rename`, `Rotate` (password), `Disable`/`Enable`, and
+  `Delete`.
+- **security** (every admin) — `/security`. See [Your account](#your-account)
+  below, plus TOTP enrolment and API tokens.
+
+#### Your account
+
+The **Your account** card at the top of `/security` lets the currently
+signed-in admin rename their own email and rotate their own password
+without touching `.env` or the admins list. This is how you migrate the
+`admin@example.com` bootstrap account to a real email — sign in, open
+Security, change the email, save.
+
+Changes take effect immediately; you keep your session.
+
+#### 2FA
+
+Opt in to TOTP: scan the QR with any authenticator app, confirm with a
+6-digit code, then save the 10 recovery codes that are shown **once**.
+Disabling 2FA requires both the current password and a fresh code (or
+one recovery code).
 
 > Note: nobody can disable or delete themselves, and proxyforge refuses
 > to delete the last enabled platform admin. The bootstrap admin is the

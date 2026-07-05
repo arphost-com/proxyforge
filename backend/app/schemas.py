@@ -73,6 +73,7 @@ class AdminUserIn(BaseModel):
 
 
 class AdminUserPatch(BaseModel):
+    email: EmailStr | None = None
     password: str | None = Field(default=None, min_length=10, max_length=256)
     enabled: bool | None = None
 

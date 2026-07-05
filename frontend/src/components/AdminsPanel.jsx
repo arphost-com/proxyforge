@@ -76,6 +76,14 @@ export default function AdminsPanel({ me, tenantId = null, tenantSlug = null }) 
       await refresh();
     } catch (e) { setErr(e.detail || e.message); }
   }
+  async function rename(a) {
+    const next = prompt(`New email for ${a.email}:`, a.email);
+    if (!next || next.trim() === a.email) return;
+    try {
+      await api.updateAdmin(a.id, { email: next.trim() });
+      await refresh();
+    } catch (e) { setErr(e.detail || e.message); }
+  }
   async function destroy(a) {
     if (a.id === me.id) return;
     if (!confirm(`Delete admin "${a.email}"?`)) return;
@@ -167,6 +175,7 @@ export default function AdminsPanel({ me, tenantId = null, tenantSlug = null }) 
                       : <span className="pill off"><span className="dot" /> disabled</span>}
                   </td>
                   <td>
+                    <button className="secondary" onClick={() => rename(a)}>Rename</button>{" "}
                     <button className="secondary" onClick={() => rotate(a)}>Rotate</button>{" "}
                     <button className="secondary" disabled={self} onClick={() => toggle(a)}>
                       {a.enabled ? "Disable" : "Enable"}

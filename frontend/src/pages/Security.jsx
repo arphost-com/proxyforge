@@ -2,6 +2,85 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../api.js";
 
+function AccountCard({ me, onChanged }) {
+  const [email, setEmail] = useState(me.email);
+  const [password, setPassword] = useState("");
+  const [ok, setOk] = useState(null);
+  const [err, setErr] = useState(null);
+  const [busy, setBusy] = useState(false);
+
+  async function saveEmail(e) {
+    e.preventDefault();
+    if (!email || email.trim() === me.email) return;
+    setBusy(true); setErr(null); setOk(null);
+    try {
+      await api.updateAdmin(me.id, { email: email.trim() });
+      setOk("Email updated.");
+      onChanged?.();
+    } catch (e) { setErr(e.detail || e.message); }
+    finally { setBusy(false); }
+  }
+  async function savePassword(e) {
+    e.preventDefault();
+    if (!password) return;
+    setBusy(true); setErr(null); setOk(null);
+    try {
+      await api.updateAdmin(me.id, { password });
+      setOk("Password updated.");
+      setPassword("");
+    } catch (e) { setErr(e.detail || e.message); }
+    finally { setBusy(false); }
+  }
+
+  return (
+    <div className="card hero stack">
+      <div className="row between">
+        <h3>Your account</h3>
+        <span className="pill role">signed in as {me.email}</span>
+      </div>
+      <div className="muted" style={{ fontSize: "0.9rem" }}>
+        Rename the bootstrap <code>admin@example.com</code> or rotate your
+        password without leaving this page. Changes take effect immediately.
+      </div>
+
+      <form className="form-row" onSubmit={saveEmail}>
+        <label className="field">
+          email
+          <input
+            type="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            required
+          />
+        </label>
+        <button type="submit" disabled={busy || !email || email.trim() === me.email}>
+          Save email
+        </button>
+      </form>
+
+      <form className="form-row" onSubmit={savePassword}>
+        <label className="field">
+          new password
+          <input
+            type="password"
+            placeholder="min. 10 characters"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            minLength={10}
+            required
+          />
+        </label>
+        <button type="submit" disabled={busy || password.length < 10}>
+          Save password
+        </button>
+      </form>
+
+      {ok  && <div className="muted" style={{ color: "var(--teal-strong)" }}>{ok}</div>}
+      {err && <div className="error">{err}</div>}
+    </div>
+  );
+}
+
 function ApiTokensCard() {
   const [tokens, setTokens] = useState(null);
   const [name, setName] = useState("");
@@ -182,9 +261,12 @@ export default function Security({ me }) {
         <Link to="/" className="backlink">← back</Link>
         <h2 style={{ marginTop: "0.4rem" }}>Security</h2>
         <div className="muted" style={{ marginTop: "0.25rem", fontSize: "0.9rem" }}>
-          Two-factor authentication for <code>{me.email}</code>.
+          Your account, two-factor authentication, and API tokens for{" "}
+          <code>{me.email}</code>.
         </div>
       </div>
+
+      <AccountCard me={me} onChanged={refresh} />
 
       <div className="card hero stack">
         <div className="row between">
