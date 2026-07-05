@@ -93,7 +93,7 @@ See [CLAUDE.md](./CLAUDE.md) for the multitenancy model.
 
 ```bash
 # 1. Clone the repo
-git clone ssh://git@10.10.10.96:2424/arphost/proxyforge.git
+git clone https://github.com/arphost-com/proxyforge.git
 cd proxyforge
 
 # 2. Configure
@@ -402,7 +402,6 @@ front of it if you need it in prod).
 
 ```bash
 ./start.sh up        # build + start (or rebuild a changed image)
-./start.sh pull      # pull published images from the registry
 ./start.sh logs      # follow all four containers
 ./start.sh logs squid
 ./start.sh reload    # force a config re-render + SIGHUP both daemons
@@ -471,24 +470,26 @@ proxyforge/
 
 ## Production deploy
 
-The GitLab CI pipeline (`.gitlab-ci.yml`) publishes four images to the
-arphost registry on every `main` commit:
-
-- `10.10.10.96:5050/arphost/proxyforge/backend:latest`
-- `10.10.10.96:5050/arphost/proxyforge/frontend:latest`
-- `10.10.10.96:5050/arphost/proxyforge/dante:latest`
-- `10.10.10.96:5050/arphost/proxyforge/squid:latest`
+There is no public image registry for proxyforge — every install builds
+its four images from the source you check out. The GitLab CI pipeline
+(`.gitlab-ci.yml`) runs the same `docker build` on each push so a broken
+Dockerfile fails CI, but the resulting images are not published anywhere.
 
 On the production host:
 
 ```bash
-# Point .env at the registry tags
-PROXYFORGE_BACKEND_IMAGE=10.10.10.96:5050/arphost/proxyforge/backend:latest
-PROXYFORGE_FRONTEND_IMAGE=10.10.10.96:5050/arphost/proxyforge/frontend:latest
-PROXYFORGE_DANTE_IMAGE=10.10.10.96:5050/arphost/proxyforge/dante:latest
-PROXYFORGE_SQUID_IMAGE=10.10.10.96:5050/arphost/proxyforge/squid:latest
+git clone https://github.com/arphost-com/proxyforge.git
+cd proxyforge
+cp .env.example .env
+$EDITOR .env          # secrets, ports, PROXYFORGE_PUBLIC_PROXY_HOST, etc.
+./start.sh up -d
+```
 
-./start.sh pull && ./start.sh up -d
+Updating a running install:
+
+```bash
+git pull
+./start.sh up -d      # rebuilds only the images whose context changed
 ```
 
 Put nginx/Caddy in front of `:8088` and terminate TLS there. Then set
