@@ -57,11 +57,26 @@ frontend_tests:
   tags:
     - docker02
   before_script:
+    # Log in to the GitLab container registry (for pushing built images).
     - echo "$CI_REGISTRY_PASSWORD" | docker login -u "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
+    # Log in to the GitLab dependency proxy (for authenticated Docker Hub pulls
+    # that dodge the 100 pulls/6 hours anonymous limit).
+    - echo "$CI_DEPENDENCY_PROXY_PASSWORD" | docker login -u "$CI_DEPENDENCY_PROXY_USER" --password-stdin "$CI_DEPENDENCY_PROXY_SERVER"
+    # Helper: pull a Docker Hub base image through the dependency proxy and
+    # re-tag it to its plain name, so Dockerfile FROM lines stay portable
+    # (no CI-only build args) but `docker build` uses the cached image and
+    # never talks to Docker Hub directly.
+    - |
+      warm_hub_image() {
+        local image="$1"
+        docker pull "${CI_DEPENDENCY_PROXY_GROUP_IMAGE_PREFIX}/${image}"
+        docker tag  "${CI_DEPENDENCY_PROXY_GROUP_IMAGE_PREFIX}/${image}" "${image}"
+      }
 
 publish_backend:
   <<: *docker_publish
   script:
+    - warm_hub_image python:3.13-slim
     - docker build -t "$CI_REGISTRY_IMAGE/backend:$CI_COMMIT_SHORT_SHA" -t "$CI_REGISTRY_IMAGE/backend:latest" backend
     - docker push "$CI_REGISTRY_IMAGE/backend:$CI_COMMIT_SHORT_SHA"
     - docker push "$CI_REGISTRY_IMAGE/backend:latest"
@@ -71,6 +86,8 @@ publish_backend:
 publish_frontend:
   <<: *docker_publish
   script:
+    - warm_hub_image node:22-slim
+    - warm_hub_image nginx:1.27-alpine
     - docker build -t "$CI_REGISTRY_IMAGE/frontend:$CI_COMMIT_SHORT_SHA" -t "$CI_REGISTRY_IMAGE/frontend:latest" frontend
     - docker push "$CI_REGISTRY_IMAGE/frontend:$CI_COMMIT_SHORT_SHA"
     - docker push "$CI_REGISTRY_IMAGE/frontend:latest"
@@ -80,6 +97,7 @@ publish_frontend:
 publish_dante:
   <<: *docker_publish
   script:
+    - warm_hub_image debian:bookworm-slim
     - docker build -t "$CI_REGISTRY_IMAGE/dante:$CI_COMMIT_SHORT_SHA" -t "$CI_REGISTRY_IMAGE/dante:latest" dante
     - docker push "$CI_REGISTRY_IMAGE/dante:$CI_COMMIT_SHORT_SHA"
     - docker push "$CI_REGISTRY_IMAGE/dante:latest"
@@ -89,6 +107,7 @@ publish_dante:
 publish_squid:
   <<: *docker_publish
   script:
+    - warm_hub_image debian:bookworm-slim
     - docker build -t "$CI_REGISTRY_IMAGE/squid:$CI_COMMIT_SHORT_SHA" -t "$CI_REGISTRY_IMAGE/squid:latest" squid
     - docker push "$CI_REGISTRY_IMAGE/squid:$CI_COMMIT_SHORT_SHA"
     - docker push "$CI_REGISTRY_IMAGE/squid:latest"
