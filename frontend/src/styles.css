@@ -750,3 +750,51 @@ table button { padding: 0.35rem 0.7rem; font-size: 0.82rem; }
 
 /* selection */
 ::selection { background: var(--teal); color: #042024; }
+
+/* site footer — brand + arphost.com links, sits below every route */
+.site-footer {
+  position: relative;
+  z-index: 1;
+  margin-top: 3rem;
+  padding: 1.25rem 1.4rem;
+  border-top: 1px solid var(--border);
+  background: linear-gradient(180deg, transparent 0%, rgba(45, 212, 191, 0.03) 100%);
+}
+.site-footer-inner {
+  max-width: 1200px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  font-size: 0.82rem;
+  color: var(--fg-dim);
+  flex-wrap: wrap;
+}
+.site-footer-brand {
+  font-family: var(--font-mono);
+  color: var(--fg-muted);
+  letter-spacing: 0.02em;
+}
+.site-footer-tag { color: var(--fg-dim); }
+.site-footer-sep { color: var(--border-strong); }
+.site-footer-spacer { flex: 1 1 auto; }
+.site-footer-links {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  color: var(--fg-dim);
+}
+.site-footer-link {
+  color: var(--fg-muted);
+  text-decoration: none;
+  border-bottom: 1px dotted transparent;
+  transition: color 0.15s ease, border-color 0.15s ease;
+}
+.site-footer-link:hover {
+  color: var(--teal-strong);
+  border-bottom-color: var(--teal-strong);
+}
+@media (max-width: 600px) {
+  .site-footer-spacer { display: none; }
+  .site-footer-inner { justify-content: center; text-align: center; }
+}

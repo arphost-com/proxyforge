@@ -57,6 +57,13 @@ frontend_tests:
   tags:
     - docker02
   before_script:
+    # docker02 runs multiple publish jobs concurrently. If they all share
+    # $HOME/.docker/config.json, one job's `docker login` overwrites another
+    # job's token mid-push and the push comes back as
+    # `unauthorized: HTTP Basic: Access denied`. Give each job its own
+    # DOCKER_CONFIG directory. (Same pattern aegisscan uses.)
+    - export DOCKER_CONFIG="/tmp/proxyforge-docker-config-$CI_JOB_ID"
+    - mkdir -p "$DOCKER_CONFIG"
     # Log in to the GitLab container registry (for pushing built images).
     - echo "$CI_REGISTRY_PASSWORD" | docker login -u "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
     # Log in to the GitLab dependency proxy (for authenticated Docker Hub pulls
@@ -72,6 +79,8 @@ frontend_tests:
         docker pull "${CI_DEPENDENCY_PROXY_GROUP_IMAGE_PREFIX}/${image}"
         docker tag  "${CI_DEPENDENCY_PROXY_GROUP_IMAGE_PREFIX}/${image}" "${image}"
       }
+  after_script:
+    - rm -rf "/tmp/proxyforge-docker-config-$CI_JOB_ID"
 
 publish_backend:
   <<: *docker_publish

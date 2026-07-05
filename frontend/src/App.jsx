@@ -9,6 +9,7 @@ import Security from "./pages/Security.jsx";
 import Settings from "./pages/Settings.jsx";
 import ClientPortal from "./pages/ClientPortal.jsx";
 import Landing from "./pages/Landing.jsx";
+import Footer from "./components/Footer.jsx";
 
 function Brand() {
   return (
@@ -41,17 +42,23 @@ export default function App() {
 
   if (isClient) {
     return (
-      <Routes>
-        <Route path="/client/*" element={<ClientPortal />} />
-      </Routes>
+      <>
+        <Routes>
+          <Route path="/client/*" element={<ClientPortal />} />
+        </Routes>
+        <Footer />
+      </>
     );
   }
 
   if (me === undefined) {
     return (
-      <div className="container">
-        <span className="pill"><span className="dot" /> Booting</span>
-      </div>
+      <>
+        <div className="container">
+          <span className="pill"><span className="dot" /> Booting</span>
+        </div>
+        <Footer />
+      </>
     );
   }
 
@@ -119,6 +126,7 @@ export default function App() {
           }
         />
       </Routes>
+      <Footer />
     </>
   );
 }
