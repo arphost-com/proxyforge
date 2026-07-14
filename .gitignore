@@ -37,6 +37,10 @@ yarn-error.log*
 *.swo
 .DS_Store
 
+# Claude Code local state / project instructions (not shared via git)
+.claude/
+CLAUDE.md
+
 # Runtime data
 data/
 logs/

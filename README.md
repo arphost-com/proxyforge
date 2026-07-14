@@ -78,8 +78,6 @@ The `backend`, `dante`, and `squid` containers share a PID namespace
 (`pid: service:dante` in compose) so the backend can `kill -HUP` either
 daemon to apply config changes without restart.
 
-See [CLAUDE.md](./CLAUDE.md) for the multitenancy model.
-
 ---
 
 ## Install
